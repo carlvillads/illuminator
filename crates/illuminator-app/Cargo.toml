@@ -12,16 +12,16 @@ path = "src/main.rs"
 
 [dependencies]
 illuminator-core = { path = "../illuminator-core" }
-gpui-kit.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 futures.workspace = true
 image = { workspace = true, features = ["png"] }
 url.workspace = true
 interprocess.workspace = true
 clap.workspace = true
 rfd.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
