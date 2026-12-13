@@ -12,11 +12,13 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Change framework from gpui-kit to gpui
 - Interface colors
 - Theme handling
+- Sample colormaps into 4096 colors instead of 1024.
 
 ### Added
 
 - gpui 0.3.0
 - "Source Sans 3" font
+- CAAI PET rainbow colormap (`caai-rainbow`).
 
 ### Removed
 
