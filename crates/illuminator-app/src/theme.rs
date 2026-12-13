@@ -7,13 +7,11 @@ use std::sync::{Arc, LazyLock};
 
 /// See illuminator/crates/illuminator-app/assets/fonts/ for licenses.
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../assets/fonts/inter/Inter-Regular.ttf"),
-    include_bytes!("../assets/fonts/inter/Inter-Bold.ttf"),
+    include_bytes!("../assets/fonts/source-sans/SourceSans3-Regular.ttf"),
+    include_bytes!("../assets/fonts/source-sans/SourceSans3-Bold.ttf"),
     include_bytes!("../assets/fonts/paper/PaperMono-Regular.ttf"),
 ];
-const INTERFACE_FONT_FEATURES: &[&str] = &[
-    "calt", "tnum", "ss07", "ss08", "cv02", "cv10", "cv08", "cv05",
-];
+const INTERFACE_FONT_FEATURES: &[&str] = &["calt", "tnum", "cv03", "cv04", "cv05", "cv11"];
 
 pub const VIEW_BACKGROUND: u32 = 0x000000;
 pub const VIEW_TEXT_COLOR: u32 = 0x999999;
@@ -79,8 +77,8 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
     let tint = |hex: u32| Hsla::from(rgba(hex));
 
     Theme {
-        font_family: "Inter",
-        font_size: px(13.0),
+        font_family: "Source Sans 3",
+        font_size: px(14.0),
         radius: px(2.0),
         radius_lg: px(3.0),
 
