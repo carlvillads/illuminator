@@ -4,12 +4,14 @@
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Background, Bounds, BoxShadow, CursorStyle, Decorations, Edges, Entity, Hsla,
-    MouseButton, Pixels, Point, ResizeEdge, Rgba, SharedString, Size, Tiling, TitlebarOptions,
-    Window, WindowButton, WindowOptions, div, linear_color_stop, linear_gradient, point, px, svg,
+    AnyElement, App, Bounds, BoxShadow, CursorStyle, Decorations, Edges, Entity, MouseButton,
+    Pixels, Point, ResizeEdge, SharedString, Size, Tiling, TitlebarOptions, Window, WindowButton,
+    WindowOptions, div, point, px, svg,
 };
 
-use super::{ActiveTheme, h_flex};
+use crate::theme::ActiveTheme;
+
+use super::h_flex;
 
 pub const TITLE_BAR_HEIGHT: Pixels = px(34.0);
 
@@ -354,7 +356,7 @@ impl RenderOnce for TitleBar {
             .h(TITLE_BAR_HEIGHT)
             .border_b_1()
             .border_color(theme.title_bar_border)
-            .bg(title_bar_background(theme.title_bar, theme.background))
+            .bg(theme.title_bar)
             .on_mouse_down(MouseButton::Left, set_pending_move(&pending_move, true))
             .on_mouse_up(MouseButton::Left, set_pending_move(&pending_move, false))
             .on_mouse_down_out(set_pending_move(&pending_move, false))
@@ -415,22 +417,6 @@ fn set_pending_move<E>(
 ) -> impl Fn(&E, &mut Window, &mut App) + 'static {
     let pending_move = pending_move.clone();
     move |_, _, cx| pending_move.update(cx, |state, _| state.0 = pending)
-}
-
-fn title_bar_background(title_bar: Hsla, background: Hsla) -> Background {
-    let (upper, lower) = (title_bar.to_rgb(), background.to_rgb());
-    let mix = |a: f32, b: f32| a * 0.55 + b * 0.45;
-    let top = Hsla::from(Rgba {
-        r: mix(upper.r, lower.r),
-        g: mix(upper.g, lower.g),
-        b: mix(upper.b, lower.b),
-        a: mix(upper.a, lower.a),
-    });
-    linear_gradient(
-        180.0,
-        linear_color_stop(top, 0.0),
-        linear_color_stop(title_bar, 1.0),
-    )
 }
 
 /// The buttons left and right of the title as the desktop environemtn arranges them

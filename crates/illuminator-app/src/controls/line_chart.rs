@@ -8,7 +8,7 @@ use gpui::{
 use std::cell::Cell;
 use std::rc::Rc;
 
-use super::ActiveTheme;
+use crate::theme::ActiveTheme;
 
 type Readout = Rc<dyn Fn(usize, f64) -> SharedString>;
 

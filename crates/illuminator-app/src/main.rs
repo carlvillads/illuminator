@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 use crate::command_line::CommandLine;
 use crate::single_instance::InstanceRole;
+use crate::theme::ActiveTheme;
 use crate::viewer::Viewer;
 
 fn main() {
@@ -98,6 +99,7 @@ fn main() {
             ..controls::window_frame::window_options("Illuminator")
         };
         let opening = cx.open_window(options, move |window, cx| {
+            window.set_rem_size(cx.theme().font_size);
             window.on_next_frame(|_, _| startup_failure::record_first_frame());
             cx.new(|cx| Viewer::new(cache, command_line, open_request_receiver, window, cx))
         });

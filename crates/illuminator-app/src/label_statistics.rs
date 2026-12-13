@@ -12,7 +12,8 @@ use illuminator_core::volume::Volume;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::controls::{ActiveTheme, Button, h_flex, v_flex};
+use crate::controls::{Button, h_flex, v_flex};
+use crate::theme::ActiveTheme;
 use crate::ui::{add_choice_items, format_value, rgb_to_rgba};
 
 const COLUMN_WIDTH: f32 = 76.0;

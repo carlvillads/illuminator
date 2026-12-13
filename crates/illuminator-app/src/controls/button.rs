@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use super::popup_menu::CloseHandler;
 use super::tooltip::{TOOLTIP_DELAY, Tooltip};
-use super::{ActiveTheme, CHEVRON_DOWN_ICON, IconPath, PopupMenu};
+use crate::theme::ActiveTheme;
+
+use super::{CHEVRON_DOWN_ICON, IconPath, PopupMenu};
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuBuilder = Rc<dyn Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu>;
@@ -191,12 +193,16 @@ struct Palette {
 fn palette(style: ButtonStyle, selected: bool, cx: &App) -> Palette {
     let theme = cx.theme();
     let transparent = gpui::transparent_black();
-    let ghost_hover = if theme.is_dark() {
-        theme.accent.opacity(0.5)
-    } else {
-        theme.accent
-    };
-    let mut palette = match style {
+    if selected || style == ButtonStyle::Primary {
+        return Palette {
+            background: theme.primary,
+            hover: theme.primary,
+            active: theme.primary,
+            foreground: theme.primary_foreground,
+            border: theme.border,
+        };
+    }
+    match style {
         ButtonStyle::Filled => Palette {
             background: theme.button,
             hover: theme.button_hover,
@@ -204,36 +210,18 @@ fn palette(style: ButtonStyle, selected: bool, cx: &App) -> Palette {
             foreground: theme.button_foreground,
             border: theme.border,
         },
-        ButtonStyle::Primary => Palette {
-            background: theme.primary,
-            hover: theme.primary_hover,
-            active: theme.primary_active,
-            foreground: theme.primary_foreground,
-            border: theme.primary,
-        },
-        ButtonStyle::Ghost => Palette {
-            background: transparent,
-            hover: ghost_hover,
-            active: theme.button_active,
-            foreground: theme.foreground,
-            border: transparent,
-        },
-        ButtonStyle::Outline => Palette {
+        ButtonStyle::Ghost | ButtonStyle::Outline | ButtonStyle::Primary => Palette {
             background: transparent,
             hover: theme.secondary_hover,
             active: theme.secondary_active,
             foreground: theme.foreground,
-            border: theme.border,
+            border: if style == ButtonStyle::Outline {
+                theme.border
+            } else {
+                transparent
+            },
         },
-    };
-    if selected {
-        palette.background = match style {
-            ButtonStyle::Ghost => theme.secondary_active,
-            _ => palette.active,
-        };
-        palette.hover = palette.background;
     }
-    palette
 }
 
 impl RenderOnce for Button {

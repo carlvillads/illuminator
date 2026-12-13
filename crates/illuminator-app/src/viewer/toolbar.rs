@@ -8,13 +8,14 @@ use gpui::{
 use illuminator_core::geometry::ViewPlane;
 
 use crate::assets::ApplicationUiIcon;
-use crate::controls::{ActiveTheme, Button, PopupMenuItem, h_flex};
+use crate::controls::{Button, PopupMenuItem, h_flex};
 use crate::shortcuts::{
     self, CopyScreenshot, CycleCornerText, LayoutCompare, LayoutGrid, LayoutLightbox,
     LayoutOrthogonal, LayoutSingle, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp, ToggleCrosshair,
-    ToggleCursorSynchronization, ToggleMip, ToggleRadiological, ToggleTheme,
+    ToggleCursorSynchronization, ToggleMip, ToggleRadiological
 };
 use crate::theme;
+use crate::theme::ActiveTheme;
 
 use super::{CornerTextLevel, Layout, TOOLBAR_HEIGHT, Viewer, window_insets};
 
@@ -86,11 +87,6 @@ const SCREENSHOT: ToolbarButton = ToolbarButton {
     id: "image",
     icon: ApplicationUiIcon::Camera,
     text: "Screenshot",
-};
-const THEME: ToolbarButton = ToolbarButton {
-    id: "theme",
-    icon: ApplicationUiIcon::Theme,
-    text: "Theme",
 };
 const HELP: ToolbarButton = ToolbarButton {
     id: "help",
@@ -264,12 +260,6 @@ impl Viewer {
                     }),
             )
             .child(
-                toolbar_button(THEME)
-                    .selected(!cx.theme().is_dark())
-                    .tooltip_with_action("Switch theme", &ToggleTheme, context)
-                    .on_click(|_, _, cx| theme::toggle_theme_mode(cx)),
-            )
-            .child(
                 toolbar_button(HELP)
                     .tooltip_with_action("Shortcuts", &ShowHelp, context)
                     .on_click(cx.listener(|viewer, _, window, cx| {
@@ -297,7 +287,6 @@ fn toolbar_fits_text(
         RADIOLOGICAL,
         CORNER_TEXT,
         SCREENSHOT,
-        THEME,
         HELP,
     ]
     .map(|tool| tool.text)

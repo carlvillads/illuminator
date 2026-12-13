@@ -10,6 +10,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Move to rust version 1.100 from 1.99
 - Change framework from gpui-kit to gpui
+- Interface colors
 
 ### Added
 
@@ -18,6 +19,8 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 ### Removed
 
 - gpui-kit
+- Light "platinum" theme
+- Theme switch (<kbd>T</kbd>)
 
 ## [0.2.2] - 2026-11-17
 

@@ -3,7 +3,8 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{Context, FontWeight, IntoElement, ParentElement, Styled, div, px};
 
-use crate::controls::{ActiveTheme, StatusBar, h_flex};
+use crate::controls::{StatusBar, h_flex};
+use crate::theme::ActiveTheme;
 use crate::ui::{self, format_value};
 
 use super::{STATUS_BAR_HEIGHT, Viewer};

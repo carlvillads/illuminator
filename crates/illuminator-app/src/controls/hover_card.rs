@@ -9,7 +9,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::ActiveTheme;
+use crate::theme::ActiveTheme;
 
 type ContentBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
@@ -133,7 +133,6 @@ impl RenderOnce for HoverCard {
                     .border_color(theme.border)
                     .bg(theme.popover)
                     .text_color(theme.popover_foreground)
-                    .shadow_lg()
                     .on_hover({
                         let state = state.clone();
                         move |hovered, _, cx| set_hovered(&state, HoverTarget::Card, *hovered, cx)

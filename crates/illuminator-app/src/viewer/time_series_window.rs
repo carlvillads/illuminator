@@ -15,8 +15,9 @@ use illuminator_core::time_series::{RegionOfInterest, time_series, to_csv};
 use illuminator_core::volume::Volume;
 use std::sync::Arc;
 
-use crate::controls::{ActiveTheme, Button};
+use crate::controls::Button;
 use crate::shortcuts::ShowTimeSeriesWindow;
+use crate::theme::ActiveTheme;
 use crate::ui::{add_choice_items, format_value};
 
 use self::series::{curve_segments, padded_value_range};

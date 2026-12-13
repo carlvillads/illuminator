@@ -15,10 +15,11 @@ use std::rc::Rc;
 
 use crate::assets::ApplicationUiIcon;
 use crate::controls::{
-    ActiveTheme, Button, Checkbox, Input, InputEvent, InputState, LineChart, PopupMenuItem, Slider,
-    Tooltip, h_flex, v_flex,
+    Button, Checkbox, Input, InputEvent, InputState, LineChart, PopupMenuItem, Slider, Tooltip,
+    h_flex, v_flex,
 };
 use crate::shortcuts::{self, FitWindow, NextColormap, ShowHistogramWindow, ShowTimeSeriesWindow};
+use crate::theme::ActiveTheme;
 use crate::ui::{
     self, colormap_strip, format_editable_value, format_value, parse_value, rgb_to_rgba,
     section_title,
