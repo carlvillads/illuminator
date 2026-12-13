@@ -10,10 +10,12 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Move to rust version 1.100 from 1.99
 - Change framework from gpui-kit to gpui
+- Sample colormaps into 4096 colors instead of 1024.
 
 ### Added
 
 - gpui 0.3.0
+- CAAI PET rainbow colormap (`caai-rainbow`).
 
 ### Removed
 
