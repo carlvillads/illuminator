@@ -12,7 +12,7 @@ use crate::controls::{Button, PopupMenuItem, h_flex};
 use crate::shortcuts::{
     self, CopyScreenshot, CycleCornerText, LayoutCompare, LayoutGrid, LayoutLightbox,
     LayoutOrthogonal, LayoutSingle, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp, ToggleCrosshair,
-    ToggleCursorSynchronization, ToggleMip, ToggleRadiological
+    ToggleCursorSynchronization, ToggleMip, ToggleRadiological,
 };
 use crate::theme;
 use crate::theme::ActiveTheme;
