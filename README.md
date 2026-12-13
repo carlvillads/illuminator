@@ -83,7 +83,6 @@ Press <kbd>?</kbd> in Illuminator to see this list.
 | <kbd>S</kbd>/<kbd>R</kbd>/<kbd>C</kbd>/<kbd>I</kbd> | Crosshair sync/radiological orientation/crosshairs/view overlays |
 | <kbd>P</kbd> | MIPs |
 | <kbd>G</kbd> | Histogram window |
-| <kbd>T</kbd> | Switch theme |
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> | Reload layer from disk |
 | <kbd>Ctrl</kbd>+<kbd>Backspace</kbd> | Close layer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>E</kbd> | Copy/save the views as an image |
