@@ -3,10 +3,7 @@
 
 mod series;
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::component::{ActiveTheme, Sizable};
-use gpui_kit::{
+use gpui::{
     App, Context, Div, InteractiveElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     ParentElement, Pixels, Stateful, Styled, Window, div, px, relative,
 };
@@ -18,6 +15,7 @@ use illuminator_core::time_series::{RegionOfInterest, time_series, to_csv};
 use illuminator_core::volume::Volume;
 use std::sync::Arc;
 
+use crate::controls::{ActiveTheme, Button};
 use crate::shortcuts::ShowTimeSeriesWindow;
 use crate::ui::{add_choice_items, format_value};
 

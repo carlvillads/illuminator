@@ -1,6 +1,6 @@
 //! Screenshotting.
 
-use gpui_kit::RenderImage;
+use gpui::RenderImage;
 use image::{ImageFormat, Rgba, RgbaImage};
 use std::io::Cursor;
 use std::sync::Arc;
@@ -104,7 +104,7 @@ fn blend_over(pixel: &mut Rgba<u8>, color: [u8; 3], alpha: f32) {
 #[cfg(test)]
 mod tests {
     use super::{Rectangle, Screenshot, ScreenshotImage, ScreenshotLine};
-    use gpui_kit::RenderImage;
+    use gpui::RenderImage;
     use image::{Frame, Rgba, RgbaImage};
     use std::sync::Arc;
 

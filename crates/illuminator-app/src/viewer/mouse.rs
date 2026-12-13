@@ -1,6 +1,6 @@
 //! Clicking, dragging and scrolling in the views.
 
-use gpui_kit::{Context, Pixels, Point, ScrollEvent, Size, Window, px};
+use gpui::{Context, Pixels, Point, ScrollEvent, Size, Window, px};
 use illuminator_core::geometry::ViewPlane;
 
 use super::{Layout, Viewer};

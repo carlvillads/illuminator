@@ -1,16 +1,14 @@
 //! The toolbar above the views.
 //! Its buttons show their text, or their icons when the text of every button doesn't fit.
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Selectable, Sizable, h_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder;
+use gpui::{
     Action, App, Context, Hsla, IntoElement, ParentElement, Styled, TextRun, Window, div, px, rems,
 };
 use illuminator_core::geometry::ViewPlane;
 
 use crate::assets::ApplicationUiIcon;
+use crate::controls::{ActiveTheme, Button, PopupMenuItem, h_flex};
 use crate::shortcuts::{
     self, CopyScreenshot, CycleCornerText, LayoutCompare, LayoutGrid, LayoutLightbox,
     LayoutOrthogonal, LayoutSingle, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp, ToggleCrosshair,

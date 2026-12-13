@@ -1,6 +1,6 @@
 //! Measuring layers in the background.
 
-use gpui_kit::{AppContext, Context};
+use gpui::{AppContext, Context};
 use illuminator_core::Error;
 use illuminator_core::progress::Progress;
 use std::collections::{HashMap, HashSet};
@@ -193,7 +193,7 @@ mod tests {
     use super::super::PlotLayer;
     use super::super::test_fixtures::loaded_display;
     use super::Measurements;
-    use gpui_kit::rgb;
+    use gpui::rgb;
     use illuminator_core::display::VolumeDisplay;
     use std::collections::HashSet;
 

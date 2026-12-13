@@ -1,10 +1,9 @@
 //! The status bar.
 
-use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::{ActiveTheme, h_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{Context, FontWeight, IntoElement, ParentElement, Styled, div, px};
+use gpui::prelude::FluentBuilder;
+use gpui::{Context, FontWeight, IntoElement, ParentElement, Styled, div, px};
 
+use crate::controls::{ActiveTheme, StatusBar, h_flex};
 use crate::ui::{self, format_value};
 
 use super::{STATUS_BAR_HEIGHT, Viewer};

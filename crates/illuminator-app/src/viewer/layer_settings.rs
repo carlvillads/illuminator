@@ -1,15 +1,7 @@
 //! Settings of the selected layer.
 
-use gpui_kit::component::button::{Button, ButtonVariants, DropdownButton};
-use gpui_kit::component::chart::LineChart;
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::slider::Slider;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder;
+use gpui::{
     AnyElement, App, AppContext, Bounds, Canvas, Context, Div, DragMoveEvent, Entity, Focusable,
     Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
@@ -22,6 +14,10 @@ use illuminator_core::slicer::Coloring;
 use std::rc::Rc;
 
 use crate::assets::ApplicationUiIcon;
+use crate::controls::{
+    ActiveTheme, Button, Checkbox, Input, InputEvent, InputState, LineChart, PopupMenuItem, Slider,
+    Tooltip, h_flex, v_flex,
+};
 use crate::shortcuts::{self, FitWindow, NextColormap, ShowHistogramWindow, ShowTimeSeriesWindow};
 use crate::ui::{
     self, colormap_strip, format_editable_value, format_value, parse_value, rgb_to_rgba,
@@ -374,12 +370,13 @@ impl Viewer {
         let current = self.layers[index].display.colormap;
         let viewer = cx.entity().downgrade();
         ui::setting_row("Colormap", muted).child(
-            DropdownButton::new(("colormap", index))
+            h_flex()
                 .flex_1()
-                .xsmall()
-                .outline()
-                .button(
+                .gap_1()
+                .child(
                     Button::new(("colormap-next", index))
+                        .outline()
+                        .xsmall()
                         .flex_1()
                         .child(colormap_preview(current).flex_1())
                         .tooltip_with_action(
@@ -393,28 +390,32 @@ impl Viewer {
                             cx.notify();
                         })),
                 )
-                .dropdown_menu(move |mut menu, _, _| {
-                    for colormap in Colormap::ALL {
-                        let viewer = viewer.clone();
-                        let item = PopupMenuItem::element(move |_, _| {
-                            colormap_preview(colormap)
-                                .id(colormap.id())
-                                .flex_1()
-                                .tooltip(move |window, cx| {
-                                    Tooltip::new(colormap.description()).build(window, cx)
+                .child(
+                    Button::new(("colormap-menu", index))
+                        .outline()
+                        .xsmall()
+                        .dropdown_caret(true)
+                        .dropdown_menu(move |mut menu, _, _| {
+                            for colormap in Colormap::ALL {
+                                let viewer = viewer.clone();
+                                let item = PopupMenuItem::element(move |_, _| {
+                                    colormap_preview(colormap)
+                                        .id(colormap.id())
+                                        .flex_1()
+                                        .tooltip(Tooltip::text(colormap.description()))
                                 })
-                        })
-                        .checked(colormap == current)
-                        .on_click(move |_, _, cx| {
-                            let _ = viewer.update(cx, |viewer, cx| {
-                                viewer.layers[index].display.colormap = colormap;
-                                cx.notify();
-                            });
-                        });
-                        menu = menu.item(item);
-                    }
-                    menu
-                }),
+                                .checked(colormap == current)
+                                .on_click(move |_, _, cx| {
+                                    let _ = viewer.update(cx, |viewer, cx| {
+                                        viewer.layers[index].display.colormap = colormap;
+                                        cx.notify();
+                                    });
+                                });
+                                menu = menu.item(item);
+                            }
+                            menu
+                        }),
+                ),
         )
     }
 
@@ -640,27 +641,19 @@ impl Viewer {
         let low = finite.clone().fold(0.0, f64::min);
         let high = finite.fold(low, f64::max);
         let high = if high > low { high } else { low + 1.0 };
-        let points: Vec<(usize, f64)> = curve
+        let values: Rc<[f64]> = curve
             .values
             .iter()
             .map(|&value| if value.is_finite() { value } else { low })
-            .enumerate()
             .collect();
         let frame = layer.display.frame();
-        let value = points.get(frame).map_or(0.0, |&(_, value)| value);
+        let value = values.get(frame).copied().unwrap_or(0.0);
         let bounds = Rc::clone(&self.time_curve_bounds);
-        let chart = LineChart::new(points)
-            .x(|&(frame, _)| SharedString::from((frame + 1).to_string()))
-            .y(|&(_, value)| value)
+        let chart = LineChart::new(("time-curve-line", index), values)
             .y_domain(low, high)
-            .y_padding(4.0, 0.0)
-            .x_axis(false)
-            .grid(false)
-            .appear(false)
-            .linear()
+            .padding_top(px(4.0))
             .stroke(stroke)
-            .tooltip_title(|&(frame, _)| format!("Frame {}", frame + 1).into())
-            .tooltip_value(|_, value| format_value(value).into());
+            .readout(|frame, value| format!("Frame {}: {}", frame + 1, format_value(value)).into());
         let plot = div()
             .id(("time-curve", index))
             .relative()

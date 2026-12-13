@@ -1,6 +1,6 @@
 //! Viewer layout.
 
-use gpui_kit::{Context, Pixels, Point, Size, Window, point, size};
+use gpui::{Context, Pixels, Point, Size, Window, point, size};
 use illuminator_core::geometry::ViewPlane;
 use illuminator_core::slicer::fit_size;
 

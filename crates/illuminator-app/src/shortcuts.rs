@@ -1,6 +1,6 @@
 //! Keyboard shortcuts.
 
-use gpui_kit::*;
+use gpui::*;
 
 actions!(
     illuminator,

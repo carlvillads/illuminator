@@ -1,6 +1,6 @@
 //! Copying and saving screenshots.
 
-use gpui_kit::{AppContext, ClipboardItem, Context, Image, ImageFormat, Window};
+use gpui::{AppContext, ClipboardItem, Context, Image, ImageFormat, Window};
 use illuminator_core::metadata::strip_extension;
 use std::path::PathBuf;
 

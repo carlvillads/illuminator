@@ -3,13 +3,15 @@
 //! Icons from IBM's Carbon Design System, licensed under Apache 2.0:
 //! <https://carbondesignsystem.com>
 
-use gpui_kit::assets::{Assets, IconNamed};
-use gpui_kit::{AssetSource, Result, SharedString};
+use gpui::*;
 use std::borrow::Cow;
+
+use crate::controls::IconPath;
 
 macro_rules! application_ui_icons {
     ($($name:ident => $file:literal,)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[allow(dead_code)]
         pub enum ApplicationUiIcon {
             $($name,)*
         }
@@ -19,7 +21,7 @@ macro_rules! application_ui_icons {
             const ALL: &[Self] = &[$(Self::$name,)*];
         }
 
-        impl IconNamed for ApplicationUiIcon {
+        impl IconPath for ApplicationUiIcon {
             fn path(self) -> SharedString {
                 match self {
                     $(Self::$name => concat!("carbon/", $file),)*
@@ -61,64 +63,75 @@ application_ui_icons! {
     Camera => "camera.svg",
     Expand => "maximize.svg",
     Theme => "brightness-contrast.svg",
+    Checkmark => "checkmark.svg",
+    ChevronDown => "chevron--down.svg",
 }
 
-const LIBRARY_ICON_OVERRIDES: &[(&str, &[u8])] = &[
+const WINDOW_BUTTON_ICON_FILES: &[(&str, &[u8])] = &[
     (
-        "icons/check.svg",
-        include_bytes!("../assets/icons/checkmark.svg"),
+        "window/subtract--large.svg",
+        include_bytes!("../assets/icons/window/subtract--large.svg"),
     ),
     (
-        "icons/close.svg",
-        include_bytes!("../assets/icons/close.svg"),
+        "window/square--outline.svg",
+        include_bytes!("../assets/icons/window/square--outline.svg"),
+    ),
+    (
+        "window/replicate.svg",
+        include_bytes!("../assets/icons/window/replicate.svg"),
+    ),
+    (
+        "window/close--large.svg",
+        include_bytes!("../assets/icons/window/close--large.svg"),
     ),
 ];
+
+fn bundled_files() -> impl Iterator<Item = &'static (&'static str, &'static [u8])> {
+    ICON_FILES.iter().chain(WINDOW_BUTTON_ICON_FILES)
+}
 
 pub struct ApplicationAssets;
 
 impl AssetSource for ApplicationAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        let bundled = ICON_FILES
-            .iter()
-            .chain(LIBRARY_ICON_OVERRIDES)
-            .find(|(name, _)| *name == path);
-        match bundled {
-            Some((_, bytes)) => Ok(Some(Cow::Borrowed(*bytes))),
-            None => Assets.load(path),
-        }
+        let bundled = bundled_files().find(|(name, _)| *name == path);
+        Ok(bundled.map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut paths = Assets.list(path)?;
-        paths.extend(
-            ICON_FILES
-                .iter()
-                .map(|(name, _)| *name)
-                .filter(|name| name.starts_with(path))
-                .map(SharedString::from),
-        );
-        paths.sort();
-        paths.dedup();
-        Ok(paths)
+        Ok(bundled_files()
+            .map(|(name, _)| *name)
+            .filter(|name| name.starts_with(path))
+            .map(SharedString::from)
+            .collect())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ApplicationAssets, ApplicationUiIcon};
+    use crate::controls::window_frame::WINDOW_BUTTON_ICONS;
+    use crate::controls::{CHECKMARK_ICON, CHEVRON_DOWN_ICON, IconPath};
+    use gpui::AssetSource;
 
     #[test]
     fn every_icon_is_an_svg() {
         let paths = ApplicationUiIcon::ALL
             .iter()
             .map(|icon| icon.path().to_string());
-        for path in paths.chain(
-            LIBRARY_ICON_OVERRIDES
-                .iter()
-                .map(|(path, _)| path.to_string()),
-        ) {
+        for path in paths {
             let bytes = ApplicationAssets.load(&path).unwrap().unwrap();
             assert!(bytes.starts_with(b"<svg"), "{path}");
+        }
+    }
+
+    #[test]
+    fn controls_find_their_icons() {
+        for path in [CHECKMARK_ICON, CHEVRON_DOWN_ICON]
+            .iter()
+            .chain(WINDOW_BUTTON_ICONS)
+        {
+            assert!(ApplicationAssets.load(path).unwrap().is_some(), "{path}");
         }
     }
 }

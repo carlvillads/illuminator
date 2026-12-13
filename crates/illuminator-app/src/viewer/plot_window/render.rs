@@ -1,18 +1,18 @@
 //! Drawing a plot window. Controls, plot, and legend
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder;
+use gpui::{
     AnyElement, App, Bounds, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseMoveEvent, ParentElement, PathBuilder, Pixels, Render, Stateful,
     StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, relative, size,
 };
 use std::rc::Rc;
 
+use crate::controls::window_frame::draws_title_bar;
+use crate::controls::{ActiveTheme, Button, Tooltip, WindowFrame, h_flex, v_flex};
 use crate::shortcuts::{self, CloseWindow};
-use crate::ui::{title_bar, uses_client_side_decorations};
+use crate::theme;
+use crate::ui::title_bar;
 
 use super::super::STALE_OPACITY;
 use super::{Axes, Chart, Curve, Plot, PlotLayer, PlotWindow, PlottedValue, ViewerSnapshot};
@@ -35,8 +35,7 @@ impl<P: Plot> Render for PlotWindow<P> {
             self.schedule_measurements(snapshot, cx);
         }
         let theme = cx.theme();
-        let (background, foreground, muted) =
-            (theme.background, theme.foreground, theme.muted_foreground);
+        let muted = theme.muted_foreground;
         let content = match &snapshot {
             Some(snapshot) => v_flex()
                 .flex_1()
@@ -49,18 +48,16 @@ impl<P: Plot> Render for PlotWindow<P> {
                 .into_any_element(),
             None => centered_message("The viewer is closed", muted),
         };
-        v_flex()
-            .size_full()
-            .bg(background)
-            .text_color(foreground)
+        let root = theme::window_root(v_flex(), cx)
             .text_sm()
             .track_focus(&self.focus_handle)
             .key_context(shortcuts::PLOT_WINDOW_CONTEXT)
             .on_action(cx.listener(|_, _: &CloseWindow, window, _| window.remove_window()))
-            .when(uses_client_side_decorations(window), |root| {
+            .when(draws_title_bar(window), |root| {
                 root.child(title_bar(P::STRINGS.title))
             })
-            .child(content)
+            .child(content);
+        WindowFrame::new(root)
     }
 }
 
@@ -282,7 +279,7 @@ impl<P: Plot> PlotWindow<P> {
                     .child(div().w(px(14.0)).h(px(3.0)).bg(layer.color))
                     .child(format!("{} {}", layer.number, layer.name))
                     .child(div().text_color(muted).child(note))
-                    .tooltip(|window, cx| Tooltip::new("Show or hide").build(window, cx))
+                    .tooltip(Tooltip::text("Show or hide"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.hidden.remove(&load_id) {
                             this.hidden.insert(load_id);

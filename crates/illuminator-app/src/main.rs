@@ -7,6 +7,7 @@
 
 mod assets;
 mod command_line;
+mod controls;
 mod label_statistics;
 mod screenshot;
 mod shortcuts;
@@ -19,7 +20,7 @@ mod viewer;
 mod zoom;
 
 use futures::channel::mpsc;
-use gpui_kit::*;
+use gpui::*;
 use illuminator_core::cache::VolumeCache;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -53,7 +54,7 @@ fn main() {
         Err(error) => startup_failure::report_and_exit(&error.to_string()),
     };
 
-    let app = gpui_kit::application().with_assets(assets::ApplicationAssets);
+    let app = gpui_platform::application().with_assets(assets::ApplicationAssets);
     app.on_open_urls(move |urls| {
         let mut paths = Vec::new();
         for url in urls {
@@ -69,12 +70,9 @@ fn main() {
     });
     startup_failure::watch_for_first_frame();
     app.run(move |cx| {
-        gpui_kit::init(cx);
+        controls::initialize(cx);
         theme::initialize(cx);
         shortcuts::bind_keys(cx);
-        gpui_kit::base::TooltipDefaults::new()
-            .with_show_delay(std::time::Duration::from_millis(300))
-            .install(cx);
         // quit when the last window closes
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -96,22 +94,21 @@ fn main() {
                 size(px(width), px(height)),
                 cx,
             ))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Illuminator".into()),
-                ..Default::default()
-            }),
             app_id: Some("illuminator".into()),
-            ..Default::default()
+            ..controls::window_frame::window_options("Illuminator")
         };
-        let opened = gpui_kit::open_window(options, cx, |window, cx| {
+        let opening = cx.open_window(options, move |window, cx| {
             window.on_next_frame(|_, _| startup_failure::record_first_frame());
             cx.new(|cx| Viewer::new(cache, command_line, open_request_receiver, window, cx))
         });
-        if let Err(error) = opened {
-            startup_failure::report_and_exit(&format!(
-                "The main window could not be opened.\n\n{error:#}"
-            ));
-        }
+        cx.spawn(async move |_| {
+            if let Err(error) = opening.await {
+                startup_failure::report_and_exit(&format!(
+                    "The main window could not be opened.\n\n{error:#}"
+                ));
+            }
+        })
+        .detach();
         cx.activate(true);
     });
 }

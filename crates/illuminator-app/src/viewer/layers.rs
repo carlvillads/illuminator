@@ -1,7 +1,6 @@
 //! Adding, closing, moving, and reloading layers. One layer's contrast and SUV.
 
-use gpui_kit::component::WindowExt;
-use gpui_kit::{AppContext, Bounds, Context, ParentElement, Pixels, Point, Window, px};
+use gpui::{AppContext, Bounds, Context, DismissEvent, EventEmitter, Pixels, Point, Window, px};
 use illuminator_core::display::VolumeDisplay;
 use illuminator_core::suv::SuvInputs;
 use std::cmp::Ordering;
@@ -255,8 +254,8 @@ impl Viewer {
         let (load_id, existing_inputs) = (layer.load_id, layer.suv.map(|suv| suv.inputs));
         let viewer = cx.entity().downgrade();
         let form = cx.new(|cx| SuvForm::new(load_id, existing_inputs, viewer, window, cx));
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog.title("SUV").width(px(420.0)).child(form.clone())
+        self.dialog_layer.update(cx, |layer, cx| {
+            layer.open_view("SUV", px(420.0), form, window, cx)
         });
     }
 
@@ -281,14 +280,13 @@ impl Viewer {
             .map(|(_, layer)| snapshot(layer))
             .collect();
         let view = cx.new(|cx| LabelStatisticsView::new(labels, candidates, cx));
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog
-                .title("Label statistics")
-                .width(px(700.0))
-                .child(view.clone())
+        self.dialog_layer.update(cx, |layer, cx| {
+            layer.open_view("Label statistics", px(700.0), view, window, cx)
         });
     }
 }
+
+impl EventEmitter<DismissEvent> for LabelStatisticsView {}
 
 /// Where the item at `index` ends up when the item at `from` is moved to `to`
 fn index_after_move(index: usize, from: usize, to: usize) -> usize {
