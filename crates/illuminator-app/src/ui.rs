@@ -1,11 +1,11 @@
 //! Small UI helpers and colors that the viewer and dialogs share.
 
-use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, TitleBar, h_flex, v_flex};
-use gpui_kit::*;
+use gpui::*;
 use illuminator_core::colormap::Colormap;
 use illuminator_core::labels::label_color;
 use std::rc::Rc;
+
+use crate::controls::{ActiveTheme, PopupMenu, PopupMenuItem, TitleBar, h_flex, v_flex};
 
 const CAPTION_WIDTH: f32 = 64.0;
 
@@ -130,11 +130,6 @@ pub fn add_choice_items<E: 'static, L: Into<SharedString>, T: Copy + 'static>(
         }));
     }
     menu
-}
-
-/// Whether the users window manager leaves the title bar to the app
-pub fn uses_client_side_decorations(window: &Window) -> bool {
-    matches!(window.window_decorations(), Decorations::Client { .. })
 }
 
 pub fn title_bar(title: &'static str) -> TitleBar {

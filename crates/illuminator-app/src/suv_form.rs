@@ -1,12 +1,9 @@
 //! The dialog for entering or editing a layer's SUV inputs.
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::component::{ActiveTheme, Sizable, WindowExt, h_flex, v_flex};
-use gpui_kit::*;
+use gpui::*;
 use illuminator_core::suv::{BiologicalSex, Normalization, SuvInputs, TRACER_HALF_LIVES};
 
+use crate::controls::{ActiveTheme, Button, Input, InputState, h_flex, v_flex};
 use crate::ui::{add_choice_items, parse_value};
 use crate::viewer::Viewer;
 
@@ -59,7 +56,7 @@ impl SuvForm {
         }
     }
 
-    fn apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn apply(&mut self, cx: &mut Context<Self>) {
         let parse_field = |state: &Entity<InputState>| parse_value(&state.read(cx).value());
         let inputs = match (
             parse_field(&self.weight),
@@ -91,7 +88,7 @@ impl SuvForm {
         let _ = self.viewer.update(cx, |viewer, cx| {
             viewer.set_suv_inputs(load_id, inputs, cx);
         });
-        window.close_dialog(cx);
+        cx.emit(DismissEvent);
     }
 
     fn tracer_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -187,11 +184,13 @@ impl Render for SuvForm {
                         .small()
                         .primary()
                         .label("Show SUV")
-                        .on_click(cx.listener(|form, _, window, cx| form.apply(window, cx))),
+                        .on_click(cx.listener(|form, _, _, cx| form.apply(cx))),
                 ),
             )
     }
 }
+
+impl EventEmitter<DismissEvent> for SuvForm {}
 
 fn tracer_name(half_life: f64) -> Option<&'static str> {
     TRACER_HALF_LIVES

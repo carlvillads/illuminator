@@ -3,11 +3,7 @@
 
 mod bars;
 
-use gpui_kit::component::Sizable;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::{
+use gpui::{
     AppContext, Context, Div, DragMoveEvent, InteractiveElement, ParentElement, Stateful,
     StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
@@ -19,6 +15,7 @@ use illuminator_core::statistics::VolumeFrame;
 use illuminator_core::volume::Volume;
 use std::sync::Arc;
 
+use crate::controls::{Button, Checkbox};
 use crate::shortcuts::ShowHistogramWindow;
 use crate::ui::{add_choice_items, format_value};
 

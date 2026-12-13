@@ -1,6 +1,6 @@
 //! Copying and saving the shown values as CSV.
 
-use gpui_kit::{AppContext, ClipboardItem, Context, SharedString};
+use gpui::{AppContext, ClipboardItem, Context, SharedString};
 use illuminator_core::metadata::strip_extension;
 use std::path::PathBuf;
 use std::time::Duration;

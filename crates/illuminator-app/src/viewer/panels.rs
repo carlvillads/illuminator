@@ -1,8 +1,7 @@
 //! Drawing the views.
 
-use gpui_kit::component::{ActiveTheme, v_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder;
+use gpui::{
     Context, Div, Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, RenderImage, ScrollEvent,
     StatefulInteractiveElement, Styled, Window, div, img, px, rgb, rgba,
@@ -11,6 +10,7 @@ use illuminator_core::colormap::Colormap;
 use illuminator_core::slicer::Coloring;
 use std::sync::Arc;
 
+use crate::controls::{ActiveTheme, v_flex};
 use crate::theme;
 use crate::ui::{format_value, rgb_to_rgba};
 

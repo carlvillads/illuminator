@@ -1,8 +1,8 @@
 //! Keyboard shortcut handlers.
 
-use gpui_kit::component::{ActiveTheme, WindowExt, h_flex, v_flex};
-use gpui_kit::{Context, ParentElement, Styled, Window, div, px};
+use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
+use crate::controls::{ActiveTheme, h_flex, v_flex};
 use crate::shortcuts::{
     self, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow, LayoutCompare,
     LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown, MoveLayerUp,
@@ -365,38 +365,40 @@ impl Viewer {
             self.cache.directory().display(),
             self.cache.capacity() as f64 / (1u64 << 30) as f64
         );
-        window.open_dialog(cx, move |dialog, _, cx| {
+        let title = format!("Illuminator {} shortcuts", env!("CARGO_PKG_VERSION"));
+        let content = move |_: &mut Window, cx: &mut App| {
             let theme = cx.theme();
             let (muted, border) = (theme.muted_foreground, theme.border);
-            let title = format!("Illuminator {} shortcuts", env!("CARGO_PKG_VERSION"));
-            dialog.title(title).width(px(440.0)).child(
-                v_flex()
-                    .gap_1()
-                    .text_sm()
-                    .children(shortcuts::help_entries().into_iter().map(|(keys, action)| {
-                        h_flex()
-                            .gap_3()
-                            .child(
-                                div().w(px(120.0)).child(
-                                    div()
-                                        .px_1()
-                                        .rounded_sm()
-                                        .border_1()
-                                        .border_color(border)
-                                        .text_xs()
-                                        .child(keys),
-                                ),
-                            )
-                            .child(action)
-                    }))
-                    .child(
-                        div()
-                            .pt_3()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(cache.clone()),
-                    ),
-            )
+            v_flex()
+                .gap_1()
+                .text_sm()
+                .children(shortcuts::help_entries().into_iter().map(|(keys, action)| {
+                    h_flex()
+                        .gap_3()
+                        .child(
+                            div().w(px(120.0)).child(
+                                div()
+                                    .px_1()
+                                    .rounded_sm()
+                                    .border_1()
+                                    .border_color(border)
+                                    .text_xs()
+                                    .child(keys),
+                            ),
+                        )
+                        .child(action)
+                }))
+                .child(
+                    div()
+                        .pt_3()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(cache.clone()),
+                )
+                .into_any_element()
+        };
+        self.dialog_layer.update(cx, |layer, cx| {
+            layer.open(title, px(440.0), content, window, cx)
         });
     }
 }

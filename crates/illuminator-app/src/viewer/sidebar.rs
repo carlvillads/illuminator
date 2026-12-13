@@ -1,13 +1,7 @@
 //! Loading list, layer list, view settings.
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::hover_card::HoverCard;
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::component::progress::Progress;
-use gpui_kit::component::slider::Slider;
-use gpui_kit::component::{ActiveTheme, Disableable, Selectable, Sizable, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder;
-use gpui_kit::{
+use gpui::prelude::FluentBuilder;
+use gpui::{
     Anchor, App, AppContext, Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement,
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
@@ -15,6 +9,7 @@ use illuminator_core::display::VolumeDisplay;
 use std::path::Path;
 
 use crate::assets::ApplicationUiIcon;
+use crate::controls::{ActiveTheme, Button, HoverCard, Slider, h_flex, progress_bar, v_flex};
 use crate::shortcuts::{self, CloseLayer, ReloadLayer, TogglePlayback};
 use crate::ui::{self, StyleExtensions, colormap_strip, format_value};
 
@@ -75,9 +70,7 @@ impl Viewer {
                                     ),
                             ),
                     )
-                    .child(
-                        Progress::new(("load-progress", id)).value(status.progress as f32 * 100.0),
-                    )
+                    .child(progress_bar(status.progress as f32 * 100.0, cx))
                     .child(div().text_xs().text_color(muted).child(status.stage))
             }))
     }
@@ -241,7 +234,7 @@ impl Viewer {
         HoverCard::new(("layer-card", index))
             .anchor(Anchor::RightCenter)
             .trigger(row)
-            .content(move |_, _, cx| layer_detail_card(&details, cx.theme().muted_foreground))
+            .content(move |_, cx| layer_detail_card(&details, cx.theme().muted_foreground))
     }
 
     /// How many lightbox views and how far apart each view is

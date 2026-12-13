@@ -18,10 +18,8 @@ mod toolbar;
 
 use futures::StreamExt;
 use futures::channel::mpsc;
-use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::component::{ActiveTheme, TITLE_BAR_HEIGHT, h_flex, v_flex, window_paddings};
-use gpui_kit::prelude::*;
-use gpui_kit::*;
+use gpui::prelude::*;
+use gpui::*;
 use illuminator_core::cache::VolumeCache;
 use illuminator_core::colormap::Colormap;
 use illuminator_core::display::{SampleKey, VolumeDisplay};
@@ -39,8 +37,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::command_line::{CommandLine, LayoutName};
+use crate::controls::window_frame::{content_insets, draws_title_bar, title_bar_height};
+use crate::controls::{DialogLayer, SliderEvent, SliderState, WindowFrame, h_flex, v_flex};
 use crate::shortcuts::{self, *};
-use crate::ui::{title_bar, uses_client_side_decorations};
+use crate::theme;
+use crate::ui::title_bar;
 use crate::zoom::{VisibleRegion, Zoom};
 
 use self::layer_settings::WindowLimitInputs;
@@ -384,6 +385,7 @@ pub struct Viewer {
     previous_layout: Layout,
     hovered_point: Option<Point3D>,
     selected_layer: usize,
+    dialog_layer: Entity<DialogLayer>,
     corner_text: CornerTextLevel,
     pending_reloads: HashMap<u64, u64>,
     label_map_loads: HashSet<u64>,
@@ -484,6 +486,7 @@ impl Viewer {
             previous_layout: Layout::Orthogonal,
             hovered_point: None,
             selected_layer: 0,
+            dialog_layer: cx.new(DialogLayer::new),
             corner_text: CornerTextLevel::Full,
             pending_reloads: HashMap::new(),
             label_map_loads,
@@ -688,12 +691,7 @@ impl Render for Viewer {
         self.schedule_time_curve(cx);
         self.refresh_window_limit_inputs(window, cx);
 
-        let theme = cx.theme();
-        let (background, foreground) = (theme.background, theme.foreground);
-        v_flex()
-            .size_full()
-            .bg(background)
-            .text_color(foreground)
+        let root = theme::window_root(v_flex(), cx)
             .track_focus(&self.focus_handle)
             .key_context(shortcuts::VIEWER_CONTEXT)
             .on_action(cx.listener(Self::close_window))
@@ -741,7 +739,7 @@ impl Render for Viewer {
                     viewer.loader.enqueue(path.clone());
                 }
             }))
-            .when(uses_client_side_decorations(window), |root| {
+            .when(draws_title_bar(window), |root| {
                 root.child(title_bar("Illuminator"))
             })
             .child(self.render_toolbar(window, cx))
@@ -753,6 +751,8 @@ impl Render for Viewer {
                     .child(self.render_sidebar(cx)),
             )
             .child(self.render_status_bar(cx))
+            .child(self.dialog_layer.clone());
+        WindowFrame::new(root)
     }
 }
 
@@ -760,12 +760,7 @@ impl Render for Viewer {
 fn view_area(window: &Window) -> Bounds<f32> {
     let viewport = window.viewport_size();
     let frame = window_insets(window);
-    let title_bar = if uses_client_side_decorations(window) {
-        f32::from(TITLE_BAR_HEIGHT)
-    } else {
-        0.0
-    };
-    let top = frame.top + title_bar + TOOLBAR_HEIGHT;
+    let top = frame.top + f32::from(title_bar_height(window)) + TOOLBAR_HEIGHT;
     Bounds {
         origin: point(frame.left, top),
         size: size(
@@ -777,17 +772,7 @@ fn view_area(window: &Window) -> Bounds<f32> {
 
 /// How far the content is from each edge of the window.
 fn window_insets(window: &Window) -> Edges<f32> {
-    let Decorations::Client { tiling } = window.window_decorations() else {
-        return Edges::default();
-    };
-    let shadow = window_paddings(window);
-    let side = |shadow: Pixels, tiled: bool| f32::from(shadow) + if tiled { 0.0 } else { 1.0 };
-    Edges {
-        top: side(shadow.top, tiling.top),
-        right: side(shadow.right, tiling.right),
-        bottom: side(shadow.bottom, tiling.bottom),
-        left: side(shadow.left, tiling.left),
-    }
+    content_insets(window).map(|inset| f32::from(*inset))
 }
 
 fn opacity_slider(load_id: u64, cx: &mut Context<Viewer>) -> (Entity<SliderState>, Subscription) {
@@ -802,7 +787,7 @@ fn opacity_slider(load_id: u64, cx: &mut Context<Viewer>) -> (Entity<SliderState
         if let SliderEvent::Change(value) = event
             && let Some(layer) = viewer.layer_by_id(load_id)
         {
-            layer.opacity = value.start() / 100.0;
+            layer.opacity = *value / 100.0;
             cx.notify();
         }
     });

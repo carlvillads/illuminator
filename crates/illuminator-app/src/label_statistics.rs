@@ -2,10 +2,7 @@
 //!
 //! Shows the size and values of each label, which can be copied or saved as CSV.
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable, h_flex, v_flex};
-use gpui_kit::*;
+use gpui::*;
 use illuminator_core::geometry::VolumeGeometry;
 use illuminator_core::labels::label_color;
 use illuminator_core::metadata::strip_extension;
@@ -15,6 +12,7 @@ use illuminator_core::volume::Volume;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::controls::{ActiveTheme, Button, h_flex, v_flex};
 use crate::ui::{add_choice_items, format_value, rgb_to_rgba};
 
 const COLUMN_WIDTH: f32 = 76.0;

@@ -1,10 +1,11 @@
 //! 4D time series, frame slider, playback.
 
-use gpui_kit::component::slider::{SliderEvent, SliderState};
-use gpui_kit::{
+use gpui::{
     AppContext, AsyncWindowContext, Context, Entity, Pixels, Subscription, WeakEntity, Window, px,
 };
 use illuminator_core::geometry::ViewPlane;
+
+use crate::controls::{SliderEvent, SliderState};
 use illuminator_core::volume::Volume;
 use std::sync::Arc;
 use std::time::Duration;
@@ -119,9 +120,8 @@ impl Viewer {
                 .default_value(frame)
         });
         let changes = cx.subscribe(&state, |viewer, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change(value) = event {
-                viewer.set_frame(value.start().round() as usize, cx);
-            }
+            let SliderEvent::Change(value) = event;
+            viewer.set_frame(value.round() as usize, cx);
         });
         self.frame_slider = Some(FrameSlider {
             state,
@@ -133,7 +133,7 @@ impl Viewer {
     pub(super) fn go_to_frame(
         &mut self,
         frame: usize,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(slider) = &self.frame_slider else {
@@ -142,7 +142,7 @@ impl Viewer {
         let frame = frame.min(slider.last_frame);
         if frame != self.frame {
             let state = slider.state.clone();
-            state.update(cx, |state, cx| state.set_value(frame as f32, window, cx));
+            state.update(cx, |state, cx| state.set_value(frame as f32, cx));
             self.set_frame(frame, cx);
         }
     }

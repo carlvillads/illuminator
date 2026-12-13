@@ -1,13 +1,13 @@
 //! Illuminator application theming.
 
-use gpui_kit::base::{Root, RootPlugin};
-use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, ThemeRegistry};
-use gpui_kit::*;
+use gpui::*;
 use illuminator_core::geometry::ViewPlane;
 use std::borrow::Cow;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use crate::controls::{ActiveTheme, Theme, ThemeSet};
 
 const BUNDLED_THEMES_JSON: &str = include_str!("../assets/theming/theme.json");
 const THEME_NAME_DARK: &str = "Illuminated";
@@ -37,33 +37,40 @@ pub const PLOT_CURVE_COLORS_LIGHT: [u32; 8] = [
     0x1f6fd1, 0xc8650a, 0x23874d, 0xc93a44, 0x7b4fd0, 0x9a7a00, 0x12899a, 0xc0428a,
 ];
 
+struct BundledThemes {
+    dark: Theme,
+    light: Theme,
+}
+
+impl Global for BundledThemes {}
+
 /// init theming
 pub fn initialize(cx: &mut App) {
     let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         eprintln!("Illuminator: could not load fonts: {error}");
     }
-    ThemeRegistry::global_mut(cx)
-        .load_themes_from_str(BUNDLED_THEMES_JSON)
-        .expect("bundled themes are valid JSON");
-    let themes = ThemeRegistry::global(cx).themes();
-    let (dark, light) = (
-        themes[THEME_NAME_DARK].clone(),
-        themes[THEME_NAME_LIGHT].clone(),
-    );
-    Theme::update(cx, |theme| {
-        theme.dark_theme = dark;
-        theme.light_theme = light;
-    });
-    let mode = if load_theme_preference().as_deref() == Some(THEME_NAME_LIGHT) {
-        ThemeMode::Light
-    } else {
-        ThemeMode::Dark
+    let set: ThemeSet =
+        serde_json::from_str(BUNDLED_THEMES_JSON).expect("bundled themes are valid JSON");
+    let named = |name: &str| {
+        set.themes
+            .iter()
+            .find(|theme| theme.name == name)
+            .cloned()
+            .expect("bundled theme exists")
     };
-    Theme::change(mode, None, cx);
-    Root::register_plugin(cx, |_, _| InterfaceFont(interface_font_features()));
+    let themes = BundledThemes {
+        dark: named(THEME_NAME_DARK),
+        light: named(THEME_NAME_LIGHT),
+    };
+    let initial = if load_theme_preference().as_deref() == Some(THEME_NAME_LIGHT) {
+        themes.light.clone()
+    } else {
+        themes.dark.clone()
+    };
+    Theme::activate(initial, cx);
+    cx.set_global(themes);
     cx.set_reduce_motion(true);
-    watch_theme_directory(cx);
 }
 
 pub fn interface_font(cx: &App) -> Font {
@@ -82,13 +89,24 @@ fn interface_font_features() -> FontFeatures {
 
 /// Switches every window between the dark and the light theme.
 pub fn toggle_theme_mode(cx: &mut App) {
-    let mode = if cx.theme().is_dark() {
-        ThemeMode::Light
+    let themes = cx.global::<BundledThemes>();
+    let next = if cx.theme().is_dark() {
+        themes.light.clone()
     } else {
-        ThemeMode::Dark
+        themes.dark.clone()
     };
-    Theme::change(mode, None, cx);
+    Theme::activate(next, cx);
     save_theme_preference(cx.theme().theme_name());
+}
+
+/// Font size and colors for a windows root element
+pub fn window_root(root: Div, cx: &App) -> Div {
+    let theme = cx.theme();
+    root.size_full()
+        .font(interface_font(cx))
+        .text_size(theme.font_size)
+        .bg(theme.background)
+        .text_color(theme.foreground)
 }
 
 /// The file that remembers the chosen theme between launches.
@@ -152,48 +170,21 @@ pub fn crosshair_colors(axis: ViewPlane) -> [u32; 2] {
     planes.map(|plane| plane_color(plane) << 8 | CROSSHAIR_ALPHA)
 }
 
-struct InterfaceFont(FontFeatures);
-
-impl RootPlugin for InterfaceFont {
-    fn style(&self, surface: &mut Stateful<Div>, _: &mut Window, _: &mut App) {
-        surface.text_style().font_features = Some(self.0.clone());
-    }
-}
-
-impl Render for InterfaceFont {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        Empty
-    }
-}
-
-/// Reload theme whenever a file is changed during debugging
-#[cfg(debug_assertions)]
-fn watch_theme_directory(cx: &mut App) {
-    let directory =
-        std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/theming"));
-    if let Err(error) = ThemeRegistry::watch_dir(directory, cx, |_| {}) {
-        eprintln!("Illuminator: cannot watch themes: {error}");
-    }
-}
-
-#[cfg(not(debug_assertions))]
-fn watch_theme_directory(_: &mut App) {}
-
 #[cfg(test)]
 mod tests {
     use super::{BUNDLED_THEMES_JSON, THEME_NAME_DARK, THEME_NAME_LIGHT};
-    use gpui_kit::component::{ThemeMode, ThemeSet};
+    use crate::controls::ThemeSet;
 
     #[test]
     fn bundled_themes_parse_with_their_modes() {
         let set: ThemeSet = serde_json::from_str(BUNDLED_THEMES_JSON).unwrap();
-        let mode = |name| {
+        let is_dark = |name| {
             set.themes
                 .iter()
                 .find(|theme| theme.name == name)
-                .map(|theme| theme.mode)
+                .map(|theme| theme.is_dark())
         };
-        assert_eq!(mode(THEME_NAME_DARK), Some(ThemeMode::Dark));
-        assert_eq!(mode(THEME_NAME_LIGHT), Some(ThemeMode::Light));
+        assert_eq!(is_dark(THEME_NAME_DARK), Some(true));
+        assert_eq!(is_dark(THEME_NAME_LIGHT), Some(false));
     }
 }

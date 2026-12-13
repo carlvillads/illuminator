@@ -1,6 +1,6 @@
 //! Viewer background tasks.
 
-use gpui_kit::{AppContext, Context, RenderImage, Window};
+use gpui::{AppContext, Context, RenderImage, Window};
 use illuminator_core::display::SliceJob;
 use illuminator_core::histogram::Histogram;
 use illuminator_core::slicer::{SampledSlice, SliceImage};

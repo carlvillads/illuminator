@@ -19,11 +19,7 @@ mod render;
 #[cfg(test)]
 pub(super) mod test_fixtures;
 
-use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Div, Entity, FocusHandle, Hsla, Pixels,
-    SharedString, Stateful, Subscription, Task, TitlebarOptions, WeakEntity, Window, WindowBounds,
-    WindowOptions, px, size,
-};
+use gpui::*;
 use illuminator_core::display::VolumeDisplay;
 use illuminator_core::geometry::GeometryOptions;
 use illuminator_core::volume::Volume;
@@ -377,25 +373,23 @@ impl Viewer {
                     size(px(width), px(height)),
                     cx,
                 ))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some(P::STRINGS.title.into()),
-                    ..Default::default()
-                }),
                 app_id: Some("illuminator".into()),
-                ..Default::default()
+                ..crate::controls::window_frame::window_options(P::STRINGS.title)
             };
-            let opened = gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| PlotWindow::new(plot, &viewer, viewer_window, window, cx))
+            let plot_viewer = viewer.clone();
+            let opening = cx.open_window(options, move |window, cx| {
+                cx.new(|cx| PlotWindow::new(plot, &plot_viewer, viewer_window, window, cx))
             });
-            match opened {
-                Ok((handle, _)) => viewer.update(cx, |viewer, _| {
-                    viewer.plot_windows.insert(plot_type, handle);
+            cx.spawn(async move |cx| match opening.await {
+                Ok(handle) => viewer.update(cx, |viewer, _| {
+                    viewer.plot_windows.insert(plot_type, handle.into());
                 }),
                 Err(error) => eprintln!(
                     "Illuminator: cannot open the {} window: {error}",
                     P::STRINGS.title.to_lowercase()
                 ),
-            }
+            })
+            .detach();
         });
     }
 }

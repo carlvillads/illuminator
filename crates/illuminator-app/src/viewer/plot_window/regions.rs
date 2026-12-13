@@ -1,9 +1,6 @@
 //! Measuring inside the labels of a label map layer.
 
-use gpui_kit::component::Sizable;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::DropdownMenu;
-use gpui_kit::{Context, IntoElement, SharedString, px};
+use gpui::{Context, IntoElement, SharedString, px};
 use illuminator_core::geometry::VolumeGeometry;
 use illuminator_core::histogram::LabelMask;
 use illuminator_core::statistics::VolumeFrame;
@@ -11,6 +8,7 @@ use illuminator_core::volume::Volume;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::controls::Button;
 use crate::ui::add_choice_items;
 
 use super::super::Layer;
@@ -165,7 +163,7 @@ impl<P: Plot> PlotWindow<P> {
             .dropdown_menu(move |menu, _, _| {
                 let choose = Rc::clone(&choose);
                 let mut menu = add_choice_items(
-                    menu.max_h(px(360.0)).scrollable(true),
+                    menu.max_h(px(360.0)),
                     &this,
                     own_regions.clone(),
                     move |this: &mut Self, region, _, cx| {
