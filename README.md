@@ -113,7 +113,7 @@ cargo install cargo-packager --version 0.11.8 --locked
 ```
 
 ```bash
-cargo install cargo-about --version 0.9.2 --locked --features cli
+cargo install cargo-about --version 0.9.3 --locked --features cli
 ```
 
 ```bash
