@@ -9,7 +9,9 @@ use gpui::{
 };
 use std::rc::Rc;
 
-use super::{ActiveTheme, Button, h_flex, v_flex};
+use crate::theme::ActiveTheme;
+
+use super::{Button, h_flex, v_flex};
 
 const DIALOG_CONTEXT: &str = "Dialog";
 
@@ -112,7 +114,7 @@ impl Render for DialogLayer {
         let Some(dialog) = &self.active else {
             return div().into_any_element();
         };
-        let theme = cx.theme().clone();
+        let theme = cx.theme();
         let viewport = window.viewport_size();
         let content = (dialog.content)(window, cx);
         let panel = v_flex()
@@ -131,7 +133,6 @@ impl Render for DialogLayer {
             .border_color(theme.border)
             .bg(theme.background)
             .text_color(theme.foreground)
-            .shadow_lg()
             .child(
                 h_flex()
                     .justify_between()

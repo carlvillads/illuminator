@@ -3,7 +3,9 @@
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Refineable, StyleRefinement, Window};
 
-use super::{ActiveTheme, h_flex};
+use crate::theme::ActiveTheme;
+
+use super::h_flex;
 
 /// Styling applied with the [`Styled`] methods takes precedence over the defaults.
 #[derive(IntoElement, Default)]

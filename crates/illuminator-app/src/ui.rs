@@ -5,7 +5,8 @@ use illuminator_core::colormap::Colormap;
 use illuminator_core::labels::label_color;
 use std::rc::Rc;
 
-use crate::controls::{ActiveTheme, PopupMenu, PopupMenuItem, TitleBar, h_flex, v_flex};
+use crate::controls::{PopupMenu, PopupMenuItem, TitleBar, h_flex, v_flex};
+use crate::theme::ActiveTheme;
 
 const CAPTION_WIDTH: f32 = 64.0;
 

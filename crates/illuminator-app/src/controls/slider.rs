@@ -6,7 +6,7 @@ use gpui::{
     canvas, div, px, relative,
 };
 
-use super::ActiveTheme;
+use crate::theme::ActiveTheme;
 
 const THUMB_SIZE: f32 = 12.0;
 const HIT_HEIGHT: f32 = 20.0;

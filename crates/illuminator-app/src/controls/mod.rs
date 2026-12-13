@@ -10,7 +10,6 @@ mod popup_menu;
 mod progress;
 mod slider;
 mod status_bar;
-mod theme;
 mod tooltip;
 pub mod window_frame;
 
@@ -26,7 +25,6 @@ pub use popup_menu::{PopupMenu, PopupMenuItem};
 pub use progress::progress_bar;
 pub use slider::{Slider, SliderEvent, SliderState};
 pub use status_bar::StatusBar;
-pub use theme::{ActiveTheme, Theme, ThemeSet};
 pub use tooltip::Tooltip;
 pub use window_frame::{TitleBar, WindowFrame};
 

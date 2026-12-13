@@ -10,16 +10,22 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 - Move to rust version 1.100 from 1.99
 - Change framework from gpui-kit to gpui
+- Interface colors
+- Theme handling
 - Sample colormaps into 4096 colors instead of 1024.
 
 ### Added
 
 - gpui 0.3.0
+- "Source Sans 3" font
 - CAAI PET rainbow colormap (`caai-rainbow`).
 
 ### Removed
 
 - gpui-kit
+- Light "platinum" theme
+- Theme switch (<kbd>T</kbd>)
+- "Inter" font
 
 ## [0.2.2] - 2026-11-17
 

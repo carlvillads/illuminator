@@ -2,7 +2,7 @@
 
 use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
-use crate::controls::{ActiveTheme, h_flex, v_flex};
+use crate::controls::{h_flex, v_flex};
 use crate::shortcuts::{
     self, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow, LayoutCompare,
     LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown, MoveLayerUp,
@@ -11,6 +11,7 @@ use crate::shortcuts::{
     ToggleCrosshair, ToggleCursorSynchronization, ToggleLabelMode, ToggleLayerVisibility,
     ToggleMip, ToggleOutline, ToggleOverlay, ToggleRadiological, ZoomIn, ZoomOut,
 };
+use crate::theme::ActiveTheme;
 
 use super::{Layout, Viewer};
 

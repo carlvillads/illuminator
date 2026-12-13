@@ -9,8 +9,9 @@ use illuminator_core::display::VolumeDisplay;
 use std::path::Path;
 
 use crate::assets::ApplicationUiIcon;
-use crate::controls::{ActiveTheme, Button, HoverCard, Slider, h_flex, progress_bar, v_flex};
+use crate::controls::{Button, HoverCard, Slider, h_flex, progress_bar, v_flex};
 use crate::shortcuts::{self, CloseLayer, ReloadLayer, TogglePlayback};
+use crate::theme::ActiveTheme;
 use crate::ui::{self, StyleExtensions, colormap_strip, format_value};
 
 use super::{Layout, SIDEBAR_WIDTH, SynchronizationMode, Viewer};
@@ -78,7 +79,7 @@ impl Viewer {
     /// One row per layer
     fn render_layer_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, list, radius) = (theme.muted_foreground, theme.colors.list, theme.radius);
+        let (muted, list, radius) = (theme.muted_foreground, theme.list, theme.radius);
         let rows = v_flex()
             .p_0p5()
             .rounded(radius)

@@ -10,8 +10,8 @@ use illuminator_core::colormap::Colormap;
 use illuminator_core::slicer::Coloring;
 use std::sync::Arc;
 
-use crate::controls::{ActiveTheme, v_flex};
-use crate::theme;
+use crate::controls::v_flex;
+use crate::theme::{self, ActiveTheme};
 use crate::ui::{format_value, rgb_to_rgba};
 
 use super::{CORNER_TEXT_FONT_SIZE, CornerTextLevel, View, Viewer};

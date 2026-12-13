@@ -3,7 +3,8 @@
 use gpui::*;
 use illuminator_core::suv::{BiologicalSex, Normalization, SuvInputs, TRACER_HALF_LIVES};
 
-use crate::controls::{ActiveTheme, Button, Input, InputState, h_flex, v_flex};
+use crate::controls::{Button, Input, InputState, h_flex, v_flex};
+use crate::theme::ActiveTheme;
 use crate::ui::{add_choice_items, parse_value};
 use crate::viewer::Viewer;
 

@@ -4,7 +4,9 @@ use gpui::prelude::*;
 use gpui::{Action, AnyView, App, Context, KeyContext, SharedString, Window, div};
 use std::time::Duration;
 
-use super::{ActiveTheme, h_flex};
+use crate::theme::ActiveTheme;
+
+use super::h_flex;
 
 pub const TOOLTIP_DELAY: Duration = Duration::from_millis(450);
 
@@ -71,9 +73,8 @@ impl Render for Tooltip {
             .border_color(theme.border)
             .bg(theme.popover)
             .text_color(theme.popover_foreground)
-            .font_family(theme.font_family.clone()) // drawn outside the element's tree, so we should set our own font
+            .font_family(theme.font_family) // drawn outside the element's tree, so we should set our own font
             .text_xs()
-            .shadow_md()
             .child(self.text.clone())
             .when_some(self.keystrokes.clone(), |row, keys| {
                 row.child(div().text_color(theme.muted_foreground).child(keys))

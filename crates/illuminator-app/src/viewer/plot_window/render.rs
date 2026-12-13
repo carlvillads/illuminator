@@ -9,9 +9,9 @@ use gpui::{
 use std::rc::Rc;
 
 use crate::controls::window_frame::draws_title_bar;
-use crate::controls::{ActiveTheme, Button, Tooltip, WindowFrame, h_flex, v_flex};
+use crate::controls::{Button, Tooltip, WindowFrame, h_flex, v_flex};
 use crate::shortcuts::{self, CloseWindow};
-use crate::theme;
+use crate::theme::{self, ActiveTheme};
 use crate::ui::title_bar;
 
 use super::super::STALE_OPACITY;

@@ -4,7 +4,9 @@ use gpui::prelude::*;
 use gpui::{App, ElementId, Role, SharedString, Window, div, svg};
 use std::rc::Rc;
 
-use super::{ActiveTheme, CHECKMARK_ICON, h_flex};
+use crate::theme::ActiveTheme;
+
+use super::{CHECKMARK_ICON, h_flex};
 
 type ToggleHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 

@@ -8,12 +8,14 @@ use gpui::{
     Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding,
     LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point,
     ShapedLine, SharedString, Style, Subscription, TextRun, UTF16Selection, UnderlineStyle, Window,
-    actions, fill, point, px, relative, size,
+    actions, fill, point, px, relative, rems, size,
 };
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::{ActiveTheme, h_flex};
+use crate::theme::ActiveTheme;
+
+use super::h_flex;
 
 pub const INPUT_CONTEXT: &str = "Input";
 
@@ -792,8 +794,8 @@ impl RenderOnce for Input {
             .on_mouse_move(window.listener_for(state, InputState::on_mouse_move))
             .w_full()
             .map(|field| match self.size {
-                InputSize::XSmall => field.h_5().px_1p5().text_xs().line_height(px(16.0)),
-                InputSize::Small => field.h_6().px_2().text_sm().line_height(px(18.0)),
+                InputSize::XSmall => field.h_5().px_1p5().text_xs().line_height(rems(1.0)),
+                InputSize::Small => field.h_6().px_2().text_sm().line_height(rems(1.125)),
             })
             .rounded(theme.radius)
             .border_1()
@@ -802,7 +804,7 @@ impl RenderOnce for Input {
             } else {
                 theme.input_border
             })
-            .bg(theme.background)
+            .bg(theme.secondary)
             .child(TextElement {
                 state: state.clone(),
             })

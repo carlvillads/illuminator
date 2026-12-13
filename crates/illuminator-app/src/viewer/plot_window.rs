@@ -30,6 +30,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::theme;
+use crate::theme::ActiveTheme;
 
 use self::measuring::Measurements;
 use self::regions::LabelRegion;
@@ -289,7 +290,7 @@ impl<P: Plot> PlotWindow<P> {
                     load_id: layer.load_id,
                     number: index + 1,
                     name: display.name().into(),
-                    color: theme::curve_color(index, cx),
+                    color: theme::curve_color(index),
                     volume: display.shared_volume(),
                     key: self.plot.key(display, region.as_ref()),
                     limits: display.window_limits(),
@@ -378,6 +379,7 @@ impl Viewer {
             };
             let plot_viewer = viewer.clone();
             let opening = cx.open_window(options, move |window, cx| {
+                window.set_rem_size(cx.theme().font_size);
                 cx.new(|cx| PlotWindow::new(plot, &plot_viewer, viewer_window, window, cx))
             });
             cx.spawn(async move |cx| match opening.await {

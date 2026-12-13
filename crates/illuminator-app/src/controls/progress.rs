@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{App, Div, div, relative};
 
-use super::ActiveTheme;
+use crate::theme::ActiveTheme;
 
 /// Full-width bar filled to `percent`.
 pub fn progress_bar(percent: f32, cx: &App) -> Div {

@@ -6,7 +6,9 @@ use gpui::{
 };
 use std::rc::Rc;
 
-use super::{ActiveTheme, CHECKMARK_ICON, h_flex, v_flex};
+use crate::theme::ActiveTheme;
+
+use super::{CHECKMARK_ICON, h_flex, v_flex};
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type ElementBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -101,7 +103,7 @@ impl PopupMenu {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
-        let theme = cx.theme().clone();
+        let theme = cx.theme();
         let mut list = v_flex()
             .id("popup-menu")
             .when_some(self.max_height, |list, height| {
@@ -115,8 +117,7 @@ impl PopupMenu {
             .border_color(theme.border)
             .bg(theme.popover)
             .text_color(theme.popover_foreground)
-            .text_sm()
-            .shadow_md();
+            .text_sm();
         for (index, entry) in self.entries.into_iter().enumerate() {
             list = match entry {
                 MenuEntry::Separator => list.child(div().my_1().h(px(1.0)).bg(theme.border)),

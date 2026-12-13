@@ -3,25 +3,15 @@
 use gpui::*;
 use illuminator_core::geometry::ViewPlane;
 use std::borrow::Cow;
-use std::fs;
-use std::path::PathBuf;
-use std::sync::Arc;
-
-use crate::controls::{ActiveTheme, Theme, ThemeSet};
-
-const BUNDLED_THEMES_JSON: &str = include_str!("../assets/theming/theme.json");
-const THEME_NAME_DARK: &str = "Illuminated";
-const THEME_NAME_LIGHT: &str = "Platinum";
+use std::sync::{Arc, LazyLock};
 
 /// See illuminator/crates/illuminator-app/assets/fonts/ for licenses.
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../assets/fonts/inter/Inter-Regular.ttf"),
-    include_bytes!("../assets/fonts/inter/Inter-Bold.ttf"),
+    include_bytes!("../assets/fonts/source-sans/SourceSans3-Regular.ttf"),
+    include_bytes!("../assets/fonts/source-sans/SourceSans3-Bold.ttf"),
     include_bytes!("../assets/fonts/paper/PaperMono-Regular.ttf"),
 ];
-const INTERFACE_FONT_FEATURES: &[&str] = &[
-    "calt", "tnum", "ss07", "ss08", "cv02", "cv10", "cv08", "cv05",
-];
+const INTERFACE_FONT_FEATURES: &[&str] = &["calt", "tnum", "cv03", "cv04", "cv05", "cv11"];
 
 pub const VIEW_BACKGROUND: u32 = 0x000000;
 pub const VIEW_TEXT_COLOR: u32 = 0x999999;
@@ -30,53 +20,134 @@ const CROSSHAIR_COLOR_SAGITTAL: u32 = 0xff3352;
 const CROSSHAIR_COLOR_CORONAL: u32 = 0x8bdc00;
 const CROSSHAIR_COLOR_AXIAL: u32 = 0x2890ff;
 const CROSSHAIR_ALPHA: u32 = 0xb3; // 70% opacity
-pub const PLOT_CURVE_COLORS_DARK: [u32; 8] = [
+pub const PLOT_CURVE_COLORS: [u32; 8] = [
     0x5aa9ff, 0xf5a65b, 0x6fcf97, 0xf2757a, 0xc39bff, 0xf2d15b, 0x56d4e0, 0xf78fc4,
 ];
-pub const PLOT_CURVE_COLORS_LIGHT: [u32; 8] = [
-    0x1f6fd1, 0xc8650a, 0x23874d, 0xc93a44, 0x7b4fd0, 0x9a7a00, 0x12899a, 0xc0428a,
-];
 
-struct BundledThemes {
-    dark: Theme,
-    light: Theme,
+pub struct Theme {
+    pub font_family: &'static str,
+    pub font_size: Pixels,
+    pub radius: Pixels,
+    pub radius_lg: Pixels,
+    // surfaces
+    pub background: Hsla,
+    pub muted: Hsla,
+    pub secondary: Hsla,
+    pub sidebar: Hsla,
+    pub list: Hsla,
+    pub title_bar: Hsla,
+    pub status_bar: Hsla,
+    pub popover: Hsla,
+    // text
+    pub foreground: Hsla,
+    pub muted_foreground: Hsla,
+    pub popover_foreground: Hsla,
+    pub caret: Hsla,
+    // lines
+    pub border: Hsla,
+    pub input_border: Hsla,
+    pub sidebar_border: Hsla,
+    pub title_bar_border: Hsla,
+    pub status_bar_border: Hsla,
+    pub window_border: Hsla,
+    pub ring: Hsla,
+    // controls
+    pub button: Hsla,
+    pub button_foreground: Hsla,
+    pub button_hover: Hsla,
+    pub button_active: Hsla,
+    pub secondary_hover: Hsla,
+    pub secondary_active: Hsla,
+    pub list_hover: Hsla,
+    pub slider_bar: Hsla,
+    pub slider_thumb: Hsla,
+    pub progress_bar: Hsla,
+    // states
+    pub primary: Hsla,
+    pub primary_foreground: Hsla,
+    pub accent: Hsla,
+    pub accent_foreground: Hsla,
+    pub selection: Hsla,
+    pub info: Hsla,
+    pub danger: Hsla,
 }
 
-impl Global for BundledThemes {}
+static THEME: LazyLock<Theme> = LazyLock::new(|| {
+    let color = |hex: u32| Hsla::from(rgb(hex));
+    let tint = |hex: u32| Hsla::from(rgba(hex));
 
-/// init theming
+    Theme {
+        font_family: "Source Sans 3",
+        font_size: px(14.0),
+        radius: px(2.0),
+        radius_lg: px(3.0),
+
+        background: color(0x363636),
+        muted: color(0x3e3e3e),
+        secondary: color(0x181818),
+        sidebar: color(0x363636),
+        list: color(0x242424),
+        title_bar: color(0x2a2a2a),
+        status_bar: color(0x2a2a2a),
+        popover: color(0x464646),
+
+        foreground: color(0xb5b5b5),
+        muted_foreground: color(0x868686),
+        popover_foreground: color(0xb5b5b5),
+        caret: color(0xb5b5b5),
+
+        border: color(0x111111),
+        input_border: color(0x111111),
+        sidebar_border: color(0x2a2a2a),
+        title_bar_border: color(0x2a2a2a),
+        status_bar_border: color(0x2a2a2a),
+        window_border: color(0x111111),
+        ring: color(0x919191),
+
+        button: color(0x464646),
+        button_foreground: color(0xb5b5b5),
+        button_hover: color(0x5d5d5d),
+        button_active: color(0x696969),
+        secondary_hover: tint(0xffffff14),
+        secondary_active: tint(0xffffff26),
+        list_hover: tint(0xffffff14),
+        slider_bar: color(0x03c3d5),
+        slider_thumb: color(0xb5b5b5),
+        progress_bar: color(0xffad56),
+
+        primary: color(0xffad56),
+        primary_foreground: color(0x070707),
+        accent: color(0xb0ddeb),
+        accent_foreground: color(0x070707),
+        selection: color(0x637e86), // readable under light text
+        info: color(0x03c3d5),
+        danger: color(0xe76942),
+    }
+});
+
+pub trait ActiveTheme {
+    fn theme(&self) -> &'static Theme;
+}
+
+impl ActiveTheme for App {
+    fn theme(&self) -> &'static Theme {
+        &THEME
+    }
+}
+
+// loads the fonts
 pub fn initialize(cx: &mut App) {
     let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
-        eprintln!("Illuminator: could not load fonts: {error}");
+        eprintln!("Illuminator: could not load fonts. {error}");
     }
-    let set: ThemeSet =
-        serde_json::from_str(BUNDLED_THEMES_JSON).expect("bundled themes are valid JSON");
-    let named = |name: &str| {
-        set.themes
-            .iter()
-            .find(|theme| theme.name == name)
-            .cloned()
-            .expect("bundled theme exists")
-    };
-    let themes = BundledThemes {
-        dark: named(THEME_NAME_DARK),
-        light: named(THEME_NAME_LIGHT),
-    };
-    let initial = if load_theme_preference().as_deref() == Some(THEME_NAME_LIGHT) {
-        themes.light.clone()
-    } else {
-        themes.dark.clone()
-    };
-    Theme::activate(initial, cx);
-    cx.set_global(themes);
     cx.set_reduce_motion(true);
 }
 
 pub fn interface_font(cx: &App) -> Font {
     Font {
         features: interface_font_features(),
-        ..font(cx.theme().font_family.clone())
+        ..font(cx.theme().font_family)
     }
 }
 
@@ -87,19 +158,7 @@ fn interface_font_features() -> FontFeatures {
     FontFeatures(Arc::new(features.collect()))
 }
 
-/// Switches every window between the dark and the light theme.
-pub fn toggle_theme_mode(cx: &mut App) {
-    let themes = cx.global::<BundledThemes>();
-    let next = if cx.theme().is_dark() {
-        themes.light.clone()
-    } else {
-        themes.dark.clone()
-    };
-    Theme::activate(next, cx);
-    save_theme_preference(cx.theme().theme_name());
-}
-
-/// Font size and colors for a windows root element
+/// Font size and colors for a window's root element
 pub fn window_root(root: Div, cx: &App) -> Div {
     let theme = cx.theme();
     root.size_full()
@@ -109,48 +168,9 @@ pub fn window_root(root: Div, cx: &App) -> Div {
         .text_color(theme.foreground)
 }
 
-/// The file that remembers the chosen theme between launches.
-fn theme_preference_path() -> Option<PathBuf> {
-    let home = || std::env::var_os("HOME").map(PathBuf::from);
-    let config = if cfg!(target_os = "macos") {
-        home()?.join("Library/Application Support")
-    } else if cfg!(windows) {
-        PathBuf::from(std::env::var_os("APPDATA")?)
-    } else {
-        match std::env::var_os("XDG_CONFIG_HOME") {
-            Some(directory) if !directory.is_empty() => PathBuf::from(directory),
-            _ => home()?.join(".config"),
-        }
-    };
-    Some(config.join("illuminator").join("theme"))
-}
-
-fn load_theme_preference() -> Option<String> {
-    let text = fs::read_to_string(theme_preference_path()?).ok()?;
-    Some(text.trim().to_string())
-}
-
-fn save_theme_preference(name: &str) {
-    let Some(file) = theme_preference_path() else {
-        return;
-    };
-    let saved = file
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(&file, name));
-    if let Err(error) = saved {
-        eprintln!("Illuminator: cannot remember theme: {error}");
-    }
-}
-
 /// The histogram curve color of the layer at index
-pub fn curve_color(index: usize, cx: &App) -> Hsla {
-    let colors = if cx.theme().is_dark() {
-        &PLOT_CURVE_COLORS_DARK
-    } else {
-        &PLOT_CURVE_COLORS_LIGHT
-    };
-    rgb(colors[index % colors.len()]).into()
+pub fn curve_color(index: usize) -> Hsla {
+    rgb(PLOT_CURVE_COLORS[index % PLOT_CURVE_COLORS.len()]).into()
 }
 
 pub fn plane_color(plane: ViewPlane) -> u32 {
@@ -168,23 +188,4 @@ pub fn crosshair_colors(axis: ViewPlane) -> [u32; 2] {
         ViewPlane::Sagittal => [ViewPlane::Coronal, ViewPlane::Axial],
     };
     planes.map(|plane| plane_color(plane) << 8 | CROSSHAIR_ALPHA)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{BUNDLED_THEMES_JSON, THEME_NAME_DARK, THEME_NAME_LIGHT};
-    use crate::controls::ThemeSet;
-
-    #[test]
-    fn bundled_themes_parse_with_their_modes() {
-        let set: ThemeSet = serde_json::from_str(BUNDLED_THEMES_JSON).unwrap();
-        let is_dark = |name| {
-            set.themes
-                .iter()
-                .find(|theme| theme.name == name)
-                .map(|theme| theme.is_dark())
-        };
-        assert_eq!(is_dark(THEME_NAME_DARK), Some(true));
-        assert_eq!(is_dark(THEME_NAME_LIGHT), Some(false));
-    }
 }

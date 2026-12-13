@@ -14,8 +14,6 @@ path = "src/main.rs"
 illuminator-core = { path = "../illuminator-core" }
 gpui.workspace = true
 gpui_platform.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 futures.workspace = true
 image = { workspace = true, features = ["png"] }
 url.workspace = true

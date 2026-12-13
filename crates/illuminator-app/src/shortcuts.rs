@@ -86,8 +86,6 @@ actions!(
         ShowHistogramWindow,
         /// Opens time series window
         ShowTimeSeriesWindow,
-        /// Switches between the dark and the Platinum theme
-        ToggleTheme,
     ]
 );
 
@@ -148,7 +146,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("?", ShowHelp, outside_text_input),
         KeyBinding::new("g", ShowHistogramWindow, outside_text_input),
         KeyBinding::new("shift-g", ShowTimeSeriesWindow, outside_text_input),
-        KeyBinding::new("t", ToggleTheme, outside_text_input),
         KeyBinding::new("o", ToggleOverlay, outside_text_input),
         KeyBinding::new("shift-l", ToggleOutline, outside_text_input),
         KeyBinding::new("v", ToggleLayerVisibility, outside_text_input),
@@ -172,7 +169,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("0", ResetZoom, outside_text_input),
     ]);
     cx.on_action(|_: &Quit, cx| cx.quit());
-    cx.on_action(|_: &ToggleTheme, cx| crate::theme::toggle_theme_mode(cx));
 }
 
 pub fn help_entries() -> Vec<(String, &'static str)> {
@@ -205,7 +201,6 @@ pub fn help_entries() -> Vec<(String, &'static str)> {
         ("P".into(), "Maximum intensity projection (MIP)"),
         ("G".into(), "Histogram window"),
         ("Shift+G".into(), "Time series window"),
-        ("T".into(), "Switch theme"),
         ("?".into(), "This list"),
         (format!("{ALT_MODIFIER}J/K"), "Move layer down/up"),
         (format!("{SECONDARY_MODIFIER}R"), "Reload layer from disk"),

@@ -62,7 +62,6 @@ application_ui_icons! {
     Mip => "shape--exclude.svg",
     Camera => "camera.svg",
     Expand => "maximize.svg",
-    Theme => "brightness-contrast.svg",
     Checkmark => "checkmark.svg",
     ChevronDown => "chevron--down.svg",
 }
