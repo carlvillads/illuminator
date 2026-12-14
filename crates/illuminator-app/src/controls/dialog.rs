@@ -1,5 +1,5 @@
 //! Modal dialogs
-//! Winodw that shous one [`DialogLayer`] and renders it as a child of the root element.
+//! Window that shous one [`DialogLayer`] and renders it as a child of the root element.
 
 use gpui::prelude::*;
 use gpui::{
