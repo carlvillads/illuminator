@@ -23,6 +23,8 @@ pub struct SampleKey {
     pub frame: usize,
     pub(crate) labels: bool,
     pub(crate) mip: bool,
+    /// See `Slice::nearest`
+    pub(crate) nearest: bool,
     pub(crate) width: usize,
     pub(crate) height: usize,
 }
@@ -41,6 +43,7 @@ impl SliceJob {
             plane: key.plane,
             frame: key.frame,
             labels: key.labels,
+            nearest: key.nearest,
         };
         if key.mip {
             slice.sample_mip(key.width, key.height)
@@ -450,8 +453,16 @@ impl VolumeDisplay {
         self.geometry.plane(axis, plane_point, radiological)
     }
 
-    /// What to render for one panel: `plane` at `width` x `height` pixels, as a MIP if `mip`
-    pub fn slice_job(&self, plane: SlicePlane, width: usize, height: usize, mip: bool) -> SliceJob {
+    /// What to render for one panel: `plane` at `width` x `height` pixels, as a MIP if `mip`,
+    /// from the nearest voxel(s) if `nearest`
+    pub fn slice_job(
+        &self,
+        plane: SlicePlane,
+        width: usize,
+        height: usize,
+        mip: bool,
+        nearest: bool,
+    ) -> SliceJob {
         SliceJob {
             volume: Arc::clone(&self.volume),
             key: SampleKey {
@@ -463,6 +474,7 @@ impl VolumeDisplay {
                 mip,
                 width,
                 height,
+                nearest,
             },
         }
     }

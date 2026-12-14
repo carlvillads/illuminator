@@ -28,6 +28,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Recently opened files: in File > Open Recent and the Dock icons menu (on macOS), and in the taskbar jump list (on Windows).
 - Loading progress on the Dock icon (macOS) and the taskbar button (Windows) for loads that take longer than a second.
 - "Show in Finder/Explorer/File Manager" button on each layer.
+- Nearest-neighbor interpolation setting.
 
 ### Fixed
 

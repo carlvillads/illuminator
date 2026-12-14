@@ -465,6 +465,9 @@ impl Viewer {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         let limit_inputs = WindowLimitInputs::new(window, cx);
+        // redraws views when a setting is changed
+        cx.observe_global::<settings::Settings>(|_, cx| cx.notify())
+            .detach();
         Self {
             cache,
             loader,

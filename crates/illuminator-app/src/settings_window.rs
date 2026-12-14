@@ -4,7 +4,9 @@ use gpui::prelude::FluentBuilder;
 use gpui::*;
 
 use crate::controls::window_frame::{draws_title_bar, window_options};
-use crate::controls::{Button, Input, InputEvent, InputState, WindowFrame, h_flex, v_flex};
+use crate::controls::{
+    Button, Checkbox, Input, InputEvent, InputState, WindowFrame, h_flex, v_flex,
+};
 use crate::settings::{self, CustomWindowPreset, Settings};
 use crate::shortcuts::{self, CloseWindow, window_preset_keys};
 use crate::theme::{self, ActiveTheme};
@@ -20,14 +22,16 @@ const REMOVE_BUTTON_WIDTH: f32 = 56.0;
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     WindowPresets,
+    Display,
 }
 
 impl Page {
-    const ALL: [Page; 1] = [Page::WindowPresets];
+    const ALL: [Page; 2] = [Page::WindowPresets, Page::Display];
 
     fn title(self) -> &'static str {
         match self {
             Page::WindowPresets => "Window Presets",
+            Page::Display => "Display",
         }
     }
 }
@@ -150,6 +154,11 @@ impl SettingsWindow {
             }
         }
         cx.global_mut::<Settings>().window_presets = presets;
+        self.write(cx);
+    }
+
+    /// Writes settings file
+    fn write(&mut self, cx: &mut Context<Self>) {
         self.error = settings::save(cx.global::<Settings>())
             .err()
             .map(|error| format!("Could not save settings: {error}").into());
@@ -247,12 +256,37 @@ impl SettingsWindow {
                     .map(|error| div().text_xs().text_color(theme.danger).child(error)),
             )
     }
+
+    fn render_display(&self, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme();
+        v_flex().gap_2().child(section_title("Display", cx)).child(
+            Checkbox::new("nearest-neighbor")
+                .label("Nearest-neighbor interpolation")
+                .checked(cx.global::<Settings>().nearest_neighbor)
+                .on_click(cx.listener(|settings_window, checked: &bool, _, cx| {
+                    cx.global_mut::<Settings>().nearest_neighbor = *checked;
+                    settings_window.write(cx);
+                })),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child("Uses the value of the nearest voxel instead of trilinear interpolation between the surrounding voxels. Label maps always use nearest-neighbor.")
+        )
+        .children(
+            self.error
+            .clone()
+            .map(|error| div().text_xs().text_color(theme.danger).child(error))
+        )
+    }
 }
 
 impl Render for SettingsWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Page::WindowPresets => self.render_window_presets(cx),
+            Page::Display => self.render_display(cx),
         };
         let root = theme::window_root(v_flex(), cx)
             .text_sm()
