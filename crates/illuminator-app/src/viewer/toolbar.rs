@@ -1,5 +1,7 @@
 //! The toolbar above the views.
-//! Its buttons show their text, or their icons when the text of every button doesn't fit.
+//!
+//! The view buttons show their text, or their icons when the text of every button doesn't fit.
+//! The screenshot, settings and help buttons always show their icons.
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -25,6 +27,8 @@ const TOOLBAR_GAP: f32 = 0.25;
 const TOOLBAR_PADDING: f32 = 0.5;
 const SEPARATOR_MARGIN: f32 = 0.25;
 const SEPARATOR_WIDTH: f32 = 1.0;
+const N_ICON_BUTTONS: usize = 3;
+const ICON_BUTTON_WIDTH: f32 = 1.5;
 
 /// A toolbar button that shows its text or its icon
 #[derive(Clone, Copy)]
@@ -83,21 +87,6 @@ const CURSOR_SYNCHRONIZATION: ToolbarButton = ToolbarButton {
     id: "sync",
     icon: ApplicationUiIcon::CursorSynchronization,
     text: "Sync",
-};
-const SCREENSHOT: ToolbarButton = ToolbarButton {
-    id: "image",
-    icon: ApplicationUiIcon::Camera,
-    text: "Screenshot",
-};
-const HELP: ToolbarButton = ToolbarButton {
-    id: "help",
-    icon: ApplicationUiIcon::Help,
-    text: "Help",
-};
-const SETTINGS: ToolbarButton = ToolbarButton {
-    id: "settings",
-    icon: ApplicationUiIcon::Settings,
-    text: "Settings",
 };
 
 /// The plane buttons are short enough to always show their text
@@ -241,7 +230,10 @@ impl Viewer {
             })
             .child(div().flex_1())
             .child(
-                toolbar_button(SCREENSHOT)
+                Button::new("image")
+                    .ghost()
+                    .small()
+                    .icon(ApplicationUiIcon::Camera)
                     .tooltip(format!(
                         "Copy ({SECONDARY_MODIFIER}C) or save ({SECONDARY_MODIFIER}E) view as an image"
                     ))
@@ -266,12 +258,18 @@ impl Viewer {
                     }),
             )
             .child(
-                toolbar_button(SETTINGS)
-                .tooltip_with_action("Settings", &OpenSettings, context)
-                .on_click(|_, _, cx| SettingsWindow::open(cx)),
+                Button::new("settings")
+                    .ghost()
+                    .small()
+                    .icon(ApplicationUiIcon::Settings)
+                    .tooltip_with_action("Settings", &OpenSettings, context)
+                    .on_click(|_, _, cx| SettingsWindow::open(cx)),
             )
             .child(
-                toolbar_button(HELP)
+                Button::new("help")
+                    .ghost()
+                    .small()
+                    .icon(ApplicationUiIcon::Help)
                     .tooltip_with_action("Shortcuts", &ShowHelp, context)
                     .on_click(cx.listener(|viewer, _, window, cx| {
                         viewer.show_help(&ShowHelp, window, cx);
@@ -297,9 +295,6 @@ fn toolbar_fits_text(
         MIP,
         RADIOLOGICAL,
         CORNER_TEXT,
-        SCREENSHOT,
-        SETTINGS,
-        HELP,
     ]
     .map(|tool| tool.text)
     .to_vec();
@@ -310,7 +305,7 @@ fn toolbar_fits_text(
         labels.extend(PLANES.map(|(_, text, _)| text));
     }
     let separators = 1 + usize::from(show_plane_buttons);
-    let children = labels.len() + separators + 1;
+    let children = labels.len() + N_ICON_BUTTONS + separators + 1;
     let font_size = rems(0.875).to_pixels(window.rem_size());
     let font = theme::interface_font(cx);
     let text_width: f32 = labels
@@ -334,6 +329,7 @@ fn toolbar_fits_text(
     let rem = f32::from(window.rem_size());
     let required_width = text_width
         + labels.len() as f32 * 2.0 * BUTTON_PADDING * rem
+        + N_ICON_BUTTONS as f32 * ICON_BUTTON_WIDTH * rem
         + (children - 1) as f32 * TOOLBAR_GAP * rem
         + separators as f32 * (SEPARATOR_WIDTH + 2.0 * SEPARATOR_MARGIN * rem)
         + 2.0 * TOOLBAR_PADDING * rem;
