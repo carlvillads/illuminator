@@ -86,8 +86,15 @@ actions!(
         ShowHistogramWindow,
         /// Opens time series window
         ShowTimeSeriesWindow,
+        /// Opens the settings pane
+        OpenSettings,
     ]
 );
+
+/// Applies window preset at this index to the selected layer
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = illuminator, no_json)]
+pub struct ApplyWindowPreset(pub usize);
 
 pub const VIEWER_CONTEXT: &str = "Viewer";
 pub const PLOT_WINDOW_CONTEXT: &str = "Plot";
@@ -111,6 +118,23 @@ macro_rules! secondary_keystroke {
             concat!("ctrl-", $key)
         }
     };
+}
+
+const WINDOW_PRESET_KEYS: [&str; 10] = [
+    secondary_keystroke!("1"),
+    secondary_keystroke!("2"),
+    secondary_keystroke!("3"),
+    secondary_keystroke!("4"),
+    secondary_keystroke!("5"),
+    secondary_keystroke!("6"),
+    secondary_keystroke!("7"),
+    secondary_keystroke!("8"),
+    secondary_keystroke!("9"),
+    secondary_keystroke!("0"),
+];
+
+pub fn window_preset_keys(index: usize) -> Option<String> {
+    (index < WINDOW_PRESET_KEYS.len()).then(|| format!("{SECONDARY_MODIFIER}{}", index + 1))
 }
 
 pub fn bind_keys(cx: &mut App) {
@@ -167,7 +191,16 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("=", ZoomIn, outside_text_input),
         KeyBinding::new("-", ZoomOut, outside_text_input),
         KeyBinding::new("0", ResetZoom, outside_text_input),
+        KeyBinding::new(secondary_keystroke!(","), OpenSettings, viewer_context),
     ]);
+    cx.bind_keys(
+        WINDOW_PRESET_KEYS
+            .into_iter()
+            .enumerate()
+            .map(move |(index, keys)| {
+                KeyBinding::new(keys, ApplyWindowPreset(index), viewer_context)
+            }),
+    );
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
 
@@ -215,5 +248,7 @@ pub fn help_entries() -> Vec<(String, &'static str)> {
             format!("{SECONDARY_MODIFIER}W/{SECONDARY_MODIFIER}Q"),
             "Close window/quit",
         ),
+        (format!("{SECONDARY_MODIFIER}1-9"), "Custom window presets"),
+        (format!("{SECONDARY_MODIFIER},"), "Settings"),
     ]
 }
