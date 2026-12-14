@@ -69,6 +69,7 @@ Press <kbd>?</kbd> in Illuminator to see this list.
 | Double-click | Focus or unfocus a view |
 | <kbd>=</kbd>/<kbd>-</kbd>/<kbd>0</kbd> | Zoom in/out/reset |
 | <kbd>1</kbd> – <kbd>5</kbd> | View layouts |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> – <kbd>9</kbd> | Modifiable window presets |
 | <kbd>↑</kbd>/<kbd>↓</kbd> | Next/previous slice |
 | <kbd>←</kbd>/<kbd>→</kbd> | Previous/next frame |
 | <kbd>Space</kbd> | Play/pause 4D volumes |
@@ -86,6 +87,7 @@ Press <kbd>?</kbd> in Illuminator to see this list.
 | <kbd>Ctrl</kbd>+<kbd>R</kbd> | Reload layer from disk |
 | <kbd>Ctrl</kbd>+<kbd>Backspace</kbd> | Close layer |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>E</kbd> | Copy/save the views as an image |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd>/<kbd>Q</kbd> | Close window/quit |
 
 ## Developing
