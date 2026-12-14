@@ -10,6 +10,8 @@ mod command_line;
 mod controls;
 mod label_statistics;
 mod screenshot;
+mod settings;
+mod settings_form;
 mod shortcuts;
 mod single_instance;
 mod startup_failure;
@@ -73,6 +75,7 @@ fn main() {
     app.run(move |cx| {
         controls::initialize(cx);
         theme::initialize(cx);
+        settings::initialize(cx);
         shortcuts::bind_keys(cx);
         // quit when the last window closes
         cx.on_window_closed(|cx, _| {
