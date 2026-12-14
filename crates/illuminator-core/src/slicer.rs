@@ -60,6 +60,7 @@ pub(crate) struct Slice<'a> {
     pub(crate) plane: SlicePlane,
     pub(crate) frame: usize,
     pub(crate) labels: bool,
+    pub(crate) nearest: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -111,9 +112,13 @@ impl Slice<'_> {
                 }),
             )
         } else {
-            Samples::Intensity(
-                self.sample_pixels(width, height, f32::NAN, |voxel| mip.sample_bilinear(voxel)),
-            )
+            Samples::Intensity(self.sample_pixels(width, height, f32::NAN, |voxel| {
+                if self.nearest {
+                    mip.sample_nearest(voxel)
+                } else {
+                    mip.sample_bilinear(voxel)
+                }
+            }))
         };
         SampledSlice {
             width,
@@ -133,7 +138,12 @@ impl Slice<'_> {
             )
         } else {
             Samples::Intensity(self.sample_pixels(width, height, f32::NAN, |voxel| {
-                let raw = voxels.sample_trilinear(voxel);
+                let raw = if self.nearest {
+                    voxels.sample_nearest(voxel)
+                } else {
+                    voxels.sample_trilinear(voxel)
+                };
+
                 if raw.is_finite() {
                     scaling.apply(raw) as f32
                 } else {
@@ -378,6 +388,7 @@ mod tests {
             plane: plane_at(&geometry, ViewPlane::Axial, Point3D::new(1.0, 1.0, 1.0)),
             frame,
             labels: matches!(coloring, Coloring::Labels { .. }),
+            nearest: false,
         };
         slice.sample(4, 3).colorize(coloring)
     }
@@ -400,6 +411,39 @@ mod tests {
 
         let image = render_axial(&volume, grayscale(15.0, 30.0), 0);
         assert!(image.pixels.chunks(4).all(|p| p == [85, 85, 85, 255]));
+    }
+
+    #[test]
+    fn nearest_sampling_keeps_voxel_values() {
+        let directory = tempfile::tempdir().unwrap();
+        let ramp = Fixture {
+            datatype: DataType::F32,
+            value: |i| (i / 12) as f64 * 10.0,
+            ..Fixture::default()
+        };
+        let volume = write_and_load(&directory, &ramp, "ramp.nii");
+        let geometry = geometry_of(&volume);
+        // a quarter of the way from slice 1 (10) to slice 2 (20)
+        let values = |nearest| {
+            let slice = Slice {
+                volume: &volume,
+                geometry: &geometry,
+                plane: plane_at(&geometry, ViewPlane::Axial, Point3D::new(1.0, 1.0, 1.25)),
+                frame: 0,
+                labels: false,
+                nearest,
+            };
+            match slice.sample(4, 3).samples {
+                Samples::Intensity(values) => values,
+                Samples::Labels(_) => unreachable!(),
+            }
+        };
+        assert!(
+            values(false)
+                .iter()
+                .all(|value| (value - 12.5).abs() < 1e-4)
+        );
+        assert!(values(true).iter().all(|&value| value == 10.0));
     }
 
     #[test]
@@ -454,6 +498,7 @@ mod tests {
             plane: geometry.plane(ViewPlane::Axial, Point3D::new(1e4, 1e4, 1e4), false),
             frame: 0,
             labels: false,
+            nearest: false,
         };
         let image = slice.sample(8, 8).colorize(grayscale(0.0, 1.0));
         assert!(image.pixels.chunks(4).all(|p| p[3] == 0));
@@ -550,6 +595,7 @@ mod tests {
                         plane,
                         frame: 0,
                         labels: false,
+                        nearest: false,
                     };
                     let (width, height) = (40, 40);
                     let image = slice.sample(width, height).colorize(grayscale(50.0, 100.0));
@@ -611,6 +657,7 @@ mod tests {
             plane: plane_at(&geometry, ViewPlane::Axial, Point3D::new(1.0, 1.0, 1.0)),
             frame: 0,
             labels: false,
+            nearest: false,
         };
         let samples = slice.sample(4, 3);
         for (level, width) in [(23.5, 47.0), (10.0, 5.0)] {

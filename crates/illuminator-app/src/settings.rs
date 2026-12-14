@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     pub window_presets: Vec<CustomWindowPreset>,
     pub recent_files: Vec<PathBuf>,
+    pub nearest_neighbor: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

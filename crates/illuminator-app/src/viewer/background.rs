@@ -7,6 +7,8 @@ use illuminator_core::slicer::{SampledSlice, SliceImage};
 use image::{Frame, RgbaImage};
 use std::sync::Arc;
 
+use crate::settings::Settings;
+
 use super::{ImageKey, PanelImage, PanelSamples, TimeCurve, View, Viewer};
 
 const SIDEBAR_HISTOGRAM_BINS: usize = 128;
@@ -14,10 +16,11 @@ const SIDEBAR_HISTOGRAM_BINS: usize = 128;
 impl Viewer {
     /// Starts a background render for each panel whose image is out of date since last draw
     pub(super) fn schedule_renders(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let nearest = cx.global::<Settings>().nearest_neighbor;
         for view in self.views(window) {
             // overlaid layers are all drawn on the base layers plane
             for index in view.layers.clone() {
-                let Some(render) = self.pending_render_request(&view, index) else {
+                let Some(render) = self.pending_render_request(&view, index, nearest) else {
                     continue;
                 };
                 spawn_render(render, window, cx);
@@ -26,8 +29,14 @@ impl Viewer {
         }
     }
 
-    /// What to render for layer `index` in `view`. None if its image is up to date
-    fn pending_render_request(&self, view: &View, index: usize) -> Option<RenderRequest> {
+    /// What to render for layer `index` in `view`, from the nearest voxels if `nearest`.
+    /// None if its image is up to date
+    fn pending_render_request(
+        &self,
+        view: &View,
+        index: usize,
+        nearest: bool,
+    ) -> Option<RenderRequest> {
         let (width, height) = view.image_pixels;
         let layer = &self.layers[index];
         let panel = layer.panel(view.slot);
@@ -36,7 +45,9 @@ impl Viewer {
             return None;
         }
         let plane = view.visible_region.apply(view.plane);
-        let job = layer.display.slice_job(plane, width, height, view.mip);
+        let job = layer
+            .display
+            .slice_job(plane, width, height, view.mip, nearest);
         let key = ImageKey {
             sample_key: job.key.clone(),
             coloring: layer.display.coloring(),
