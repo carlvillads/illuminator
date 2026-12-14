@@ -92,7 +92,7 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
         popover: color(0x464646),
 
         foreground: color(0xb5b5b5),
-        muted_foreground: color(0x868686),
+        muted_foreground: color(0x9e9e9e),
         popover_foreground: color(0xb5b5b5),
         caret: color(0xb5b5b5),
 
@@ -105,9 +105,9 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
         ring: color(0x919191),
 
         button: color(0x464646),
-        button_foreground: color(0xb5b5b5),
+        button_foreground: color(0xd6d6d6),
         button_hover: color(0x5d5d5d),
-        button_active: color(0x696969),
+        button_active: color(0x2e2e2e),
         secondary_hover: tint(0xffffff14),
         secondary_active: tint(0xffffff26),
         list_hover: tint(0xffffff14),
@@ -119,9 +119,9 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
         primary_foreground: color(0x070707),
         accent: color(0xb0ddeb),
         accent_foreground: color(0x070707),
-        selection: color(0x637e86), // readable under light text
+        selection: color(0x2c4a53), // readable under light text
         info: color(0x03c3d5),
-        danger: color(0xe76942),
+        danger: color(0xf47d58),
     }
 });
 
