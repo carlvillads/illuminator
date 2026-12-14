@@ -64,6 +64,7 @@ application_ui_icons! {
     Expand => "maximize.svg",
     Checkmark => "checkmark.svg",
     ChevronDown => "chevron--down.svg",
+    Settings => "settings.svg",
 }
 
 const WINDOW_BUTTON_ICON_FILES: &[(&str, &[u8])] = &[
