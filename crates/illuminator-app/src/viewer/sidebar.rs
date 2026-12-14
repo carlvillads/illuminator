@@ -16,6 +16,14 @@ use crate::ui::{self, StyleExtensions, colormap_strip, format_value};
 
 use super::{Layout, SIDEBAR_WIDTH, SynchronizationMode, Viewer};
 
+/// Label based on file manager
+const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
+    "Show in Finder"
+} else if cfg!(windows) {
+    "Show in Explorer"
+} else {
+    "Show in File Manager"
+};
 const PLAYBACK_FRAME_RATES: [u32; 5] = [1, 2, 5, 10, 20];
 const LIGHTBOX_GRIDS: [(usize, usize); 6] = [(3, 2), (3, 3), (4, 3), (4, 4), (5, 4), (6, 5)];
 const LIGHTBOX_STEPS: [usize; 6] = [1, 2, 3, 4, 5, 10];
@@ -149,6 +157,7 @@ impl Viewer {
         let context = Some(shortcuts::VIEWER_CONTEXT);
         let layer = &self.layers[index];
         let display = &layer.display;
+        let path = display.volume().path().to_path_buf();
         let drag = LayerDrag {
             index,
             name: display.name().into(),
@@ -210,6 +219,19 @@ impl Viewer {
                 h_flex()
                     .opacity(0.4)
                     .group_hover("layer-row", |buttons| buttons.opacity(1.0))
+                    .child(
+                        Button::new(("layer-reveal", index))
+                            .ghost()
+                            .xsmall()
+                            .icon(ApplicationUiIcon::FolderOpen)
+                            .tooltip(REVEAL_LABEL)
+                            .on_click(move |_, _, cx| {
+                                // volumes from the command line can have relative paths
+                                if let Ok(path) = std::path::absolute(&path) {
+                                    cx.reveal_path(&path);
+                                }
+                            }),
+                    )
                     .child(
                         Button::new(("layer-reload", index))
                             .ghost()

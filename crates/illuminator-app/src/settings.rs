@@ -3,12 +3,13 @@
 use gpui::{App, Global};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub window_presets: Vec<CustomWindowPreset>,
+    pub recent_files: Vec<PathBuf>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -31,6 +32,38 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
         fs::create_dir_all(folder)?;
     }
     fs::write(path, serde_json::to_string_pretty(settings)?)
+}
+
+/// Puts `path` first among the recent files, and tells the OS and menu bar
+pub fn add_recent_file(path: &Path, cx: &mut App) {
+    // in case of relative paths when launched from terminal
+    let Ok(path) = std::path::absolute(path) else {
+        return;
+    };
+
+    push_recent(&mut cx.global_mut::<Settings>().recent_files, path.clone());
+    save_or_report(cx);
+    crate::native::add_recent_file(&path, cx);
+    crate::menus::refresh(cx);
+}
+
+pub fn clear_recent_files(cx: &mut App) {
+    cx.global_mut::<Settings>().recent_files.clear();
+    save_or_report(cx);
+    crate::menus::refresh(cx);
+}
+
+/// Moves `path` to the front without duplicates keeping at most 10
+fn push_recent(recent: &mut Vec<PathBuf>, path: PathBuf) {
+    recent.retain(|recent| *recent != path);
+    recent.insert(0, path);
+    recent.truncate(10);
+}
+
+fn save_or_report(cx: &App) {
+    if let Err(error) = save(cx.global::<Settings>()) {
+        eprintln!("Illuminator could not save settings: {error}");
+    }
 }
 
 fn load() -> Settings {
@@ -65,7 +98,8 @@ fn path() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::Settings;
+    use super::{Settings, push_recent};
+    use std::path::PathBuf;
 
     #[test]
     fn an_empty_file_loads_as_defaults() {
@@ -78,5 +112,14 @@ mod tests {
         let text = r#"{ "window_presets": [{ "name": "Liver", "low": -10, "high": 140 }] }"#;
         let settings: Settings = serde_json::from_str(text).unwrap();
         assert_eq!(settings.window_presets[0].high, 140.0);
+    }
+
+    #[test]
+    fn a_reopened_file_moves_to_the_front_once() {
+        let mut recent = Vec::new();
+        for name in ["a", "b", "a"] {
+            push_recent(&mut recent, PathBuf::from(name));
+        }
+        assert_eq!(recent, [PathBuf::from("a"), PathBuf::from("b")]);
     }
 }

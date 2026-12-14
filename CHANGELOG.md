@@ -13,15 +13,24 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Interface colors
 - Theme handling
 - Sample colormaps into 4096 colors instead of 1024.
+- Dark open and save dialogs, alerts and About panel (macOS) and dark title bars (Windows).
 
 ### Added
 
 - gpui 0.3.0
 - "Source Sans 3" font
 - CAAI PET rainbow colormap (`caai-rainbow`).
-- Settings dialog (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>,</kbd>).
-- Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>0</kbd> - <kbd>9</kbd>).
-- Menu bar buttons (on macOS).
+- Settings window (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>,</kbd> or in toolbar).
+- Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>0</kbd> - <kbd>9</kbd> or in toolbar).
+- Menu bar buttons, the standard About panel + more (on macOS).
+- Window menu with Minimize (<kbd>Cmd</kbd>+<kbd>M</kbd>) and Zoom (on macOS).
+- Recently opened files: in File > Open Recent and the Dock icons menu (on macOS), and in the taskbar jump list (on Windows).
+- Loading progress on the Dock icon (macOS) and the taskbar button (Windows) for loads that take longer than a second.
+- "Show in Finder/Explorer/File Manager" button on each layer.
+
+### Fixed
+
+- Keyboard shortcuts no longer run off the bottom of the help window.
 
 ### Removed
 

@@ -10,6 +10,7 @@ mod command_line;
 mod controls;
 mod label_statistics;
 mod menus;
+mod native;
 mod screenshot;
 mod settings;
 mod settings_window;
@@ -76,6 +77,7 @@ fn main() {
     app.run(move |cx| {
         controls::initialize(cx);
         theme::initialize(cx);
+        native::initialize();
         settings::initialize(cx);
         shortcuts::bind_keys(cx);
         menus::initialize(cx);
@@ -105,6 +107,7 @@ fn main() {
         };
         let opening = cx.open_window(options, move |window, cx| {
             window.set_rem_size(cx.theme().font_size);
+            native::prepare_window(window, cx);
             window.on_next_frame(|_, _| startup_failure::record_first_frame());
             cx.new(|cx| Viewer::new(cache, command_line, open_request_receiver, window, cx))
         });

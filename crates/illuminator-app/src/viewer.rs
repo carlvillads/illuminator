@@ -35,14 +35,15 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::command_line::{CommandLine, LayoutName};
 use crate::controls::window_frame::{content_insets, draws_title_bar, title_bar_height};
 use crate::controls::{DialogLayer, SliderEvent, SliderState, WindowFrame, h_flex, v_flex};
 use crate::shortcuts::{self, *};
-use crate::theme;
 use crate::ui::title_bar;
 use crate::zoom::{VisibleRegion, Zoom};
+use crate::{native, settings, theme};
 
 use self::layer_settings::WindowLimitInputs;
 use self::mouse::PanDrag;
@@ -54,6 +55,8 @@ const TOOLBAR_HEIGHT: f32 = 36.0;
 const STATUS_BAR_HEIGHT: f32 = 24.0;
 const CORNER_TEXT_FONT_SIZE: f32 = 10.0;
 const STALE_OPACITY: f32 = 0.3;
+/// Loads shorter than this don't show progress on the taskbar or Dock
+const SLOW_LOAD: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SynchronizationMode {
@@ -392,6 +395,7 @@ pub struct Viewer {
     requested_colormaps: HashMap<u64, Colormap>,
     released_images: Vec<Arc<RenderImage>>,
     plot_windows: HashMap<TypeId, AnyWindowHandle>,
+    loading_since: Option<Instant>,
     _loader_events: Task<()>,
     _open_requests: Task<()>,
 }
@@ -428,11 +432,13 @@ impl Viewer {
             LayoutName::Single => Layout::Single { axis, layer: None },
             LayoutName::Lightbox => Layout::Lightbox(axis),
         };
-        let loader_events = cx.spawn(async move |this, cx| {
+        let loader_events = cx.spawn_in(window, async move |this, cx| {
             while change_receiver.next().await.is_some() {
                 while change_receiver.try_recv().is_ok() {}
                 if this
-                    .update(cx, |viewer, cx| viewer.receive_loaded_volumes(cx))
+                    .update_in(cx, |viewer, window, cx| {
+                        viewer.receive_loaded_volumes(window, cx)
+                    })
                     .is_err()
                 {
                     break; // viewer is gone here
@@ -493,12 +499,13 @@ impl Viewer {
             requested_colormaps,
             released_images: Vec::new(),
             plot_windows: HashMap::new(),
+            loading_since: None,
             _loader_events: loader_events,
             _open_requests: open_requests,
         }
     }
 
-    fn receive_loaded_volumes(&mut self, cx: &mut Context<Self>) {
+    fn receive_loaded_volumes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let mut added = false;
         for loaded in self.loader.take_completed() {
             let load_id = loaded.load_id;
@@ -507,7 +514,10 @@ impl Viewer {
                 Ok(display) => {
                     match replaced_load_id {
                         Some(old_id) => self.replace_layer(old_id, display),
-                        None => self.add_layer(load_id, display, cx),
+                        None => {
+                            settings::add_recent_file(display.volume().path(), cx);
+                            self.add_layer(load_id, display, cx)
+                        }
                     }
                     added = true;
                 }
@@ -525,7 +535,22 @@ impl Viewer {
             self.update_frame_slider(cx);
             self.synchronize_cursors_from_first();
         }
+        self.show_loading_progress(window);
         cx.notify();
+    }
+
+    /// The average progress of the running loads, once they have taken a while
+    fn show_loading_progress(&mut self, window: &Window) {
+        let statuses = self.loader.statuses(); // finished ones were just dismissed
+        let fraction = if statuses.is_empty() {
+            self.loading_since = None;
+            None
+        } else {
+            let since = *self.loading_since.get_or_insert_with(Instant::now);
+            let total: f64 = statuses.iter().map(|status| status.progress).sum();
+            (since.elapsed() >= SLOW_LOAD).then(|| total / statuses.len() as f64)
+        };
+        native::show_loading_progress(fraction, window);
     }
 
     fn active_panel(&self) -> Option<(usize, ViewPlane)> {
@@ -735,6 +760,7 @@ impl Render for Viewer {
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::reset_zoom))
             .on_action(cx.listener(Self::apply_window_preset_action))
+            .on_action(cx.listener(Self::open_recent))
             .on_drop(cx.listener(|viewer, paths: &ExternalPaths, _, _| {
                 for path in paths.paths() {
                     viewer.loader.enqueue(path.clone());

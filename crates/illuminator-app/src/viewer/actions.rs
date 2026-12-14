@@ -3,6 +3,7 @@
 use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::controls::{h_flex, v_flex};
+use crate::menus::OpenRecent;
 use crate::settings::Settings;
 use crate::shortcuts::{
     self, ApplyWindowPreset, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow,
@@ -331,6 +332,15 @@ impl Viewer {
     pub(super) fn reset_zoom(&mut self, _: &ResetZoom, _: &mut Window, cx: &mut Context<Self>) {
         self.zoom = Default::default();
         cx.notify();
+    }
+
+    pub(super) fn open_recent(
+        &mut self,
+        action: &OpenRecent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.loader.enqueue(action.0.clone());
     }
 
     fn step_active_slice(&mut self, steps: f64, cx: &mut Context<Self>) {

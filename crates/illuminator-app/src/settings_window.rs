@@ -74,6 +74,7 @@ impl SettingsWindow {
             };
             let opening = cx.open_window(options, |window, cx| {
                 window.set_rem_size(cx.theme().font_size);
+                crate::native::prepare_window(window, cx);
                 cx.new(|cx| Self::new(window, cx))
             });
             cx.spawn(async move |_| {

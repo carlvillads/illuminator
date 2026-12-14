@@ -380,6 +380,7 @@ impl Viewer {
             let plot_viewer = viewer.clone();
             let opening = cx.open_window(options, move |window, cx| {
                 window.set_rem_size(cx.theme().font_size);
+                crate::native::prepare_window(window, cx);
                 cx.new(|cx| PlotWindow::new(plot, &plot_viewer, viewer_window, window, cx))
             });
             cx.spawn(async move |cx| match opening.await {
