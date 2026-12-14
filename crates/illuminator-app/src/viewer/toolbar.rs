@@ -11,8 +11,8 @@ use crate::assets::ApplicationUiIcon;
 use crate::controls::{Button, PopupMenuItem, h_flex};
 use crate::shortcuts::{
     self, CopyScreenshot, CycleCornerText, LayoutCompare, LayoutGrid, LayoutLightbox,
-    LayoutOrthogonal, LayoutSingle, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp, ToggleCrosshair,
-    ToggleCursorSynchronization, ToggleMip, ToggleRadiological,
+    LayoutOrthogonal, LayoutSingle, OpenSettings, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp,
+    ToggleCrosshair, ToggleCursorSynchronization, ToggleMip, ToggleRadiological,
 };
 use crate::theme;
 use crate::theme::ActiveTheme;
@@ -92,6 +92,11 @@ const HELP: ToolbarButton = ToolbarButton {
     id: "help",
     icon: ApplicationUiIcon::Help,
     text: "Help",
+};
+const SETTINGS: ToolbarButton = ToolbarButton {
+    id: "settings",
+    icon: ApplicationUiIcon::Settings,
+    text: "Settings",
 };
 
 /// The plane buttons are short enough to always show their text
@@ -260,6 +265,13 @@ impl Viewer {
                     }),
             )
             .child(
+                toolbar_button(SETTINGS)
+                .tooltip_with_action("Settings", &OpenSettings, context)
+                .on_click(cx.listener(|viewer, _, window, cx| {
+                    viewer.open_settings(&OpenSettings, window, cx);
+                })),
+            )
+            .child(
                 toolbar_button(HELP)
                     .tooltip_with_action("Shortcuts", &ShowHelp, context)
                     .on_click(cx.listener(|viewer, _, window, cx| {
@@ -287,6 +299,7 @@ fn toolbar_fits_text(
         RADIOLOGICAL,
         CORNER_TEXT,
         SCREENSHOT,
+        SETTINGS,
         HELP,
     ]
     .map(|tool| tool.text)

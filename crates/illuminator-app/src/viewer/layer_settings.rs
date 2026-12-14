@@ -18,7 +18,10 @@ use crate::controls::{
     Button, Checkbox, Input, InputEvent, InputState, LineChart, PopupMenuItem, Slider, Tooltip,
     h_flex, v_flex,
 };
-use crate::shortcuts::{self, FitWindow, NextColormap, ShowHistogramWindow, ShowTimeSeriesWindow};
+use crate::settings::Settings;
+use crate::shortcuts::{
+    self, FitWindow, NextColormap, ShowHistogramWindow, ShowTimeSeriesWindow, window_preset_keys,
+};
 use crate::theme::ActiveTheme;
 use crate::ui::{
     self, colormap_strip, format_editable_value, format_value, parse_value, rgb_to_rgba,
@@ -712,7 +715,30 @@ impl Viewer {
             .xsmall()
             .icon(ApplicationUiIcon::WindowPreset)
             .tooltip("Window presets")
-            .dropdown_menu(move |mut menu, _, _| {
+            .dropdown_menu(move |mut menu, _, cx| {
+                let custom: Vec<_> = cx
+                    .global::<Settings>()
+                    .window_presets
+                    .iter()
+                    .enumerate()
+                    .map(|(index, preset)| {
+                        let keys = window_preset_keys(index).unwrap_or_default();
+                        let label = format!("{} {keys}", preset.name);
+                        (label, WindowPreset::Limits(preset.low, preset.high))
+                    })
+                    .collect();
+                if !custom.is_empty() {
+                    menu = ui::add_choice_items(
+                        menu.label("Custom"),
+                        &viewer,
+                        custom,
+                        move |viewer, preset, _, cx| {
+                            viewer.apply_window_preset(load_id, preset, cx)
+                        },
+                    )
+                    .separator();
+                }
+
                 for (n, group) in WINDOW_PRESETS.iter().enumerate() {
                     if n > 0 {
                         menu = menu.separator();
