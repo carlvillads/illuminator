@@ -8,9 +8,7 @@ use std::path::Path;
 pub fn initialize() {
     #[cfg(target_os = "macos")]
     if let Some(main_thread) = objc2::MainThreadMarker::new() {
-        use objc2_app_kit::{
-            NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSApplication,
-        };
+        use objc2_app_kit::{NSAppearance, NSAppearanceNameDarkAqua, NSApplication};
         // SAFETY: AppKit constant that lives for the whole app lifetime
         let dark = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua });
 
