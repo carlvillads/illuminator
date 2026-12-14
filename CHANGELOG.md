@@ -19,6 +19,8 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - gpui 0.3.0
 - "Source Sans 3" font
 - CAAI PET rainbow colormap (`caai-rainbow`).
+- Settings dialog (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>,</kbd>).
+- Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>0</kbd> - <kbd>9</kbd>).
 
 ### Removed
 
