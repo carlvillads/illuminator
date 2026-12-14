@@ -306,6 +306,7 @@ impl Render for SettingsWindow {
                         div()
                             .id("settings-page")
                             .flex_1()
+                            .min_w_0()
                             .overflow_y_scroll()
                             .px_6()
                             .py_4()
