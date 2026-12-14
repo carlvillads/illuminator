@@ -1,6 +1,6 @@
 //! Keyboard shortcut handlers.
 
-use gpui::{App, AppContext, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::controls::{h_flex, v_flex};
 use crate::settings::Settings;
@@ -372,37 +372,49 @@ impl Viewer {
         let title = format!("Illuminator {} shortcuts", env!("CARGO_PKG_VERSION"));
         let content = move |_: &mut Window, cx: &mut App| {
             let theme = cx.theme();
-            let (muted, border) = (theme.muted_foreground, theme.border);
+            let column = |entries: &[(String, &'static str)]| {
+                v_flex()
+                    .flex_1()
+                    .gap_1()
+                    .children(entries.iter().map(|(keys, action)| {
+                        h_flex()
+                            .gap_3()
+                            .child(
+                                div().w(px(120.0)).child(
+                                    div()
+                                        .px_1()
+                                        .rounded_sm()
+                                        .border_1()
+                                        .border_color(theme.border)
+                                        .text_xs()
+                                        .child(keys.clone()),
+                                ),
+                            )
+                            .child(*action)
+                    }))
+            };
+            let entries = shortcuts::help_entries();
+            let (left, right) = entries.split_at(entries.len().div_ceil(2));
             v_flex()
-                .gap_1()
                 .text_sm()
-                .children(shortcuts::help_entries().into_iter().map(|(keys, action)| {
+                .child(
                     h_flex()
-                        .gap_3()
-                        .child(
-                            div().w(px(120.0)).child(
-                                div()
-                                    .px_1()
-                                    .rounded_sm()
-                                    .border_1()
-                                    .border_color(border)
-                                    .text_xs()
-                                    .child(keys),
-                            ),
-                        )
-                        .child(action)
-                }))
+                        .items_start()
+                        .gap_6()
+                        .child(column(left))
+                        .child(column(right)),
+                )
                 .child(
                     div()
                         .pt_3()
                         .text_xs()
-                        .text_color(muted)
+                        .text_color(theme.muted_foreground)
                         .child(cache.clone()),
                 )
                 .into_any_element()
         };
         self.dialog_layer.update(cx, |layer, cx| {
-            layer.open(title, px(440.0), content, window, cx)
+            layer.open(title, px(780.0), content, window, cx)
         });
     }
 
@@ -425,12 +437,9 @@ impl Viewer {
     pub(super) fn open_settings(
         &mut self,
         _: &OpenSettings,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let form = cx.new(|cx| SettingsWindow::new(window, cx));
-        self.dialog_layer.update(cx, |layer, cx| {
-            layer.open_view("Settings", px(520.0), form, window, cx)
-        });
+        SettingsWindow::open(cx);
     }
 }

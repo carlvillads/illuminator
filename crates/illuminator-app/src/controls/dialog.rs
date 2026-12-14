@@ -150,7 +150,13 @@ impl Render for DialogLayer {
                             .on_click(cx.listener(|layer, _, window, cx| layer.close(window, cx))),
                     ),
             )
-            .child(content);
+            .child(
+                div()
+                    .id("dialog-body")
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(content),
+            );
         // The backdrop covers the window content but not a client-side frame's shadow margin.
         let insets = super::window_frame::content_insets(window);
         deferred(

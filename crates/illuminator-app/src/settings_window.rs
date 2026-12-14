@@ -1,59 +1,136 @@
-//! Settings dialog.
+//! Settings dialog/window.
 
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 
-use crate::assets::ApplicationUiIcon;
-use crate::controls::{Button, Input, InputState, h_flex, v_flex};
+use crate::controls::window_frame::{draws_title_bar, window_options};
+use crate::controls::{Button, Input, InputEvent, InputState, WindowFrame, h_flex, v_flex};
 use crate::settings::{self, CustomWindowPreset, Settings};
-use crate::shortcuts::window_preset_keys;
-use crate::theme::ActiveTheme;
-use crate::ui::parse_value;
+use crate::shortcuts::{self, CloseWindow, window_preset_keys};
+use crate::theme::{self, ActiveTheme};
+use crate::ui::{parse_value, title_bar};
 
+const WINDOW_SIZE: (f32, f32) = (480.0, 650.0);
+const SIDEBAR_WIDTH: f32 = 120.0;
+const KEYS_WIDTH: f32 = 32.0;
 const NUMBER_BOX_WIDTH: f32 = 72.0;
+const REMOVE_BUTTON_WIDTH: f32 = 56.0;
 
+// this should make it easy to add more pages in the future.
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    WindowPresets,
+}
+
+impl Page {
+    const ALL: [Page; 1] = [Page::WindowPresets];
+
+    fn title(self) -> &'static str {
+        match self {
+            Page::WindowPresets => "Window Presets",
+        }
+    }
+}
+
+/// The text fields of one custom window preset
 struct PresetRow {
     name: Entity<InputState>,
     low: Entity<InputState>,
     high: Entity<InputState>,
+    _subscriptions: Vec<Subscription>,
 }
 
-pub struct SettingsForm {
+pub struct SettingsWindow {
+    focus_handle: FocusHandle,
+    page: Page,
     presets: Vec<PresetRow>,
     error: Option<SharedString>,
 }
 
-impl SettingsForm {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let saved = cx.global::<Settings>().window_presets.clone();
-        let mut form = Self {
-            presets: Vec::new(),
-            error: None,
-        };
-
-        for preset in saved {
-            let texts = [preset.name, preset.low.to_string(), preset.high.to_string()];
-            form.add_row(texts, window, cx);
-        }
-        form
-    }
-
-    fn add_row(
-        &mut self,
-        [name, low, high]: [String; 3],
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let mut field = |text: String| cx.new(|cx| InputState::new(window, cx).default_value(text));
-        self.presets.push(PresetRow {
-            name: field(name),
-            low: field(low),
-            high: field(high),
+impl SettingsWindow {
+    /// Open settings window, or bring it to the front
+    pub fn open(cx: &mut App) {
+        cx.defer(|cx| {
+            let existing = cx
+                .windows()
+                .into_iter()
+                .find_map(|handle| handle.downcast::<Self>());
+            if let Some(handle) = existing
+                && handle
+                    .update(cx, |_, window, _| window.activate_window())
+                    .is_ok()
+            {
+                return;
+            }
+            let (width, height) = WINDOW_SIZE;
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                    None,
+                    size(px(width), px(height)),
+                    cx,
+                ))),
+                app_id: Some("illuminator".into()),
+                ..window_options("Settings")
+            };
+            let opening = cx.open_window(options, |window, cx| {
+                window.set_rem_size(cx.theme().font_size);
+                cx.new(|cx| Self::new(window, cx))
+            });
+            cx.spawn(async move |_| {
+                if let Err(error) = opening.await {
+                    eprintln!("Illuminator: cannot open the settings window: {error}");
+                }
+            })
+            .detach();
         });
     }
 
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus_handle = cx.focus_handle();
+        focus_handle.focus(window, cx);
+        let mut settings_window = Self {
+            focus_handle,
+            page: Page::WindowPresets,
+            presets: Vec::new(),
+            error: None,
+        };
+        for preset in cx.global::<Settings>().window_presets.clone() {
+            let texts = [preset.name, preset.low.to_string(), preset.high.to_string()];
+            settings_window.add_row(texts, window, cx);
+        }
+        settings_window
+    }
+
+    fn add_row(&mut self, texts: [String; 3], window: &mut Window, cx: &mut Context<Self>) {
+        let fields = texts.map(|text| cx.new(|cx| InputState::new(window, cx).default_value(text)));
+        let subscriptions = fields
+            .iter()
+            .map(|field| cx.subscribe(field, Self::on_field_event))
+            .collect();
+        let [name, low, high] = fields;
+        self.presets.push(PresetRow {
+            name,
+            low,
+            high,
+            _subscriptions: subscriptions,
+        });
+    }
+
+    /// Saves when the user leaves a field or presses enter in it
+    fn on_field_event(
+        &mut self,
+        _: Entity<InputState>,
+        event: &InputEvent,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+            self.save(cx);
+        }
+    }
+
+    /// Saves only when every row is complete
     fn save(&mut self, cx: &mut Context<Self>) {
         let mut presets = Vec::new();
-
         for (number, row) in self.presets.iter().enumerate() {
             let name = row.name.read(cx).value().trim().to_string();
             let low = parse_value(&row.low.read(cx).value());
@@ -64,39 +141,64 @@ impl SettingsForm {
                 }
                 _ => {
                     let message =
-                        format!("Preset {} needs name and a correct interval", number + 1);
+                        format!("Preset {} needs a name and a correct interval", number + 1);
                     self.error = Some(message.into());
                     cx.notify();
                     return;
                 }
             }
         }
-
         cx.global_mut::<Settings>().window_presets = presets;
-        if let Err(error) = settings::save(cx.global::<Settings>()) {
-            self.error = Some(format!("Could not save settings: {error}").into());
-            cx.notify();
-            return;
-        }
-        cx.emit(DismissEvent);
+        self.error = settings::save(cx.global::<Settings>())
+            .err()
+            .map(|error| format!("Could not save settings: {error}").into());
+        cx.notify();
     }
-}
 
-impl Render for SettingsForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        v_flex()
+            .w(px(SIDEBAR_WIDTH))
+            .py_3()
+            .border_r_1()
+            .border_color(theme.border)
+            .children(Page::ALL.into_iter().map(|page| {
+                div()
+                    .id(page.title())
+                    .px_4()
+                    .py_2()
+                    .when_else(
+                        page == self.page,
+                        |item| item.bg(theme.secondary_active),
+                        |item| item.hover(|item| item.bg(theme.secondary_hover)),
+                    )
+                    .on_click(cx.listener(move |settings, _, _, cx| {
+                        settings.page = page;
+                        cx.notify();
+                    }))
+                    .child(page.title())
+            }))
+    }
+
+    fn render_window_presets(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         let header = h_flex()
             .gap_2()
-            .text_xs()
-            .text_color(theme.muted_foreground)
-            .child(div().flex_1().child("Name"))
-            .child(div().w(px(NUMBER_BOX_WIDTH)).child("Low"))
-            .child(div().w(px(NUMBER_BOX_WIDTH)).child("High"))
-            .child(div().w(px(56.0)).child("Shortcut"))
-            .child(div().w(px(20.0)));
+            .child(div().w(px(KEYS_WIDTH)))
+            .child(div().flex_1().text_center().child("Name"))
+            .child(div().w(px(NUMBER_BOX_WIDTH)).text_center().child("Low"))
+            .child(div().w(px(NUMBER_BOX_WIDTH)).text_center().child("High"))
+            .child(div().w(px(REMOVE_BUTTON_WIDTH)));
         let rows = self.presets.iter().enumerate().map(|(index, row)| {
             h_flex()
                 .gap_2()
+                .child(
+                    div()
+                        .w(px(KEYS_WIDTH))
+                        .text_right()
+                        .text_color(theme.muted_foreground)
+                        .children(window_preset_keys(index)),
+                )
                 .child(div().flex_1().child(Input::new(&row.name).xsmall()))
                 .child(
                     div()
@@ -109,37 +211,31 @@ impl Render for SettingsForm {
                         .child(Input::new(&row.high).xsmall()),
                 )
                 .child(
-                    div()
-                        .w(px(56.0))
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .children(window_preset_keys(index)),
-                )
-                .child(
-                    Button::new(("remove-preset", index))
-                        .ghost()
-                        .xsmall()
-                        .icon(ApplicationUiIcon::Close)
-                        .tooltip("Remove")
-                        .on_click(cx.listener(move |form, _, _, cx| {
-                            form.presets.remove(index);
-                            cx.notify();
-                        })),
+                    div().w(px(REMOVE_BUTTON_WIDTH)).child(
+                        Button::new(("remove-preset", index))
+                            .outline()
+                            .xsmall()
+                            .label("Remove")
+                            .on_click(cx.listener(move |settings, _, _, cx| {
+                                settings.presets.remove(index);
+                                settings.save(cx);
+                            })),
+                    ),
                 )
         });
         v_flex()
             .gap_2()
-            .text_sm()
-            .child("Window Presets")
+            .child(section_title("Window Presets", cx))
             .children((!self.presets.is_empty()).then_some(header))
             .children(rows)
             .child(
-                h_flex().child(
+                h_flex().gap_2().child(div().w(px(KEYS_WIDTH))).child(
                     Button::new("add-preset")
+                        .outline()
                         .xsmall()
                         .label("Add preset")
-                        .on_click(cx.listener(|form, _, window, cx| {
-                            form.add_row(Default::default(), window, cx);
+                        .on_click(cx.listener(|settings, _, window, cx| {
+                            settings.add_row(Default::default(), window, cx);
                             cx.notify();
                         })),
                 ),
@@ -149,16 +245,45 @@ impl Render for SettingsForm {
                     .clone()
                     .map(|error| div().text_xs().text_color(theme.danger).child(error)),
             )
-            .child(
-                h_flex().justify_end().child(
-                    Button::new("save")
-                        .small()
-                        .primary()
-                        .label("Save")
-                        .on_click(cx.listener(|form, _, _, cx| form.save(cx))),
-                ),
-            )
     }
 }
 
-impl EventEmitter<DismissEvent> for SettingsForm {}
+impl Render for SettingsWindow {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = match self.page {
+            Page::WindowPresets => self.render_window_presets(cx),
+        };
+        let root = theme::window_root(v_flex(), cx)
+            .text_sm()
+            .track_focus(&self.focus_handle)
+            .key_context(shortcuts::SETTINGS_WINDOW_CONTEXT)
+            .on_action(cx.listener(|_, _: &CloseWindow, window, _| window.remove_window()))
+            .when(draws_title_bar(window), |root| {
+                root.child(title_bar("Settings"))
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.render_sidebar(cx))
+                    .child(
+                        div()
+                            .id("settings-page")
+                            .flex_1()
+                            .overflow_y_scroll()
+                            .px_6()
+                            .py_4()
+                            .child(page),
+                    ),
+            );
+        WindowFrame::new(root)
+    }
+}
+
+fn section_title(title: &'static str, cx: &App) -> Div {
+    h_flex()
+        .gap_2()
+        .child(div().font_weight(FontWeight::BOLD).child(title))
+        .child(div().flex_1().h(px(1.0)).bg(cx.theme().ring))
+}

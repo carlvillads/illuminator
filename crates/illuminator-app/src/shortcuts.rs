@@ -98,6 +98,7 @@ pub struct ApplyWindowPreset(pub usize);
 
 pub const VIEWER_CONTEXT: &str = "Viewer";
 pub const PLOT_WINDOW_CONTEXT: &str = "Plot";
+pub const SETTINGS_WINDOW_CONTEXT: &str = "Settings";
 const VIEWER_OUTSIDE_TEXT_INPUT: &str = "Viewer && !Input";
 pub const SECONDARY_MODIFIER: &str = if cfg!(target_os = "macos") {
     "\u{2318}"
@@ -147,6 +148,11 @@ pub fn bind_keys(cx: &mut App) {
             secondary_keystroke!("w"),
             CloseWindow,
             Some(PLOT_WINDOW_CONTEXT),
+        ),
+        KeyBinding::new(
+            secondary_keystroke!("w"),
+            CloseWindow,
+            Some(SETTINGS_WINDOW_CONTEXT),
         ),
         KeyBinding::new(secondary_keystroke!("o"), OpenFiles, viewer_context),
         KeyBinding::new(secondary_keystroke!("c"), CopyScreenshot, viewer_context),
