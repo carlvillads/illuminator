@@ -4,7 +4,7 @@ use gpui::{App, AppContext, Context, IntoElement, ParentElement, Styled, Window,
 
 use crate::controls::{h_flex, v_flex};
 use crate::settings::Settings;
-use crate::settings_form::SettingsForm;
+use crate::settings_window::SettingsWindow;
 use crate::shortcuts::{
     self, ApplyWindowPreset, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow,
     LayoutCompare, LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown,
@@ -428,7 +428,7 @@ impl Viewer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let form = cx.new(|cx| SettingsForm::new(window, cx));
+        let form = cx.new(|cx| SettingsWindow::new(window, cx));
         self.dialog_layer.update(cx, |layer, cx| {
             layer.open_view("Settings", px(520.0), form, window, cx)
         });

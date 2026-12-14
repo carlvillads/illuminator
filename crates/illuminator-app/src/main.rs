@@ -11,7 +11,7 @@ mod controls;
 mod label_statistics;
 mod screenshot;
 mod settings;
-mod settings_form;
+mod settings_window;
 mod shortcuts;
 mod single_instance;
 mod startup_failure;
