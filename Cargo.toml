@@ -31,7 +31,10 @@ clap = { version = "4.6", features = ["derive"] }
 rfd = "0.18"
 unicode-segmentation = "1.10"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSControl", "NSDockTile", "NSImage", "NSImageView", "NSProgressIndicator", "NSResponder", "NSView"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "objc2-core-foundation"] }
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Com", "Win32_UI_Shell"] }
 
 [profile.release]
 lto = "thin"
