@@ -1,19 +1,22 @@
 //! Keyboard shortcut handlers.
 
-use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{App, AppContext, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::controls::{h_flex, v_flex};
+use crate::settings::Settings;
+use crate::settings_form::SettingsForm;
 use crate::shortcuts::{
-    self, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow, LayoutCompare,
-    LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown, MoveLayerUp,
-    NextColormap, NextFrame, NextLayer, NextSlice, NextSlicePage, OpenFiles, PreviousFrame,
-    PreviousLayer, PreviousSlice, PreviousSlicePage, ReloadLayer, ResetZoom, ShowHelp,
-    ToggleCrosshair, ToggleCursorSynchronization, ToggleLabelMode, ToggleLayerVisibility,
-    ToggleMip, ToggleOutline, ToggleOverlay, ToggleRadiological, ZoomIn, ZoomOut,
+    self, ApplyWindowPreset, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow,
+    LayoutCompare, LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown,
+    MoveLayerUp, NextColormap, NextFrame, NextLayer, NextSlice, NextSlicePage, OpenFiles,
+    OpenSettings, PreviousFrame, PreviousLayer, PreviousSlice, PreviousSlicePage, ReloadLayer,
+    ResetZoom, ShowHelp, ToggleCrosshair, ToggleCursorSynchronization, ToggleLabelMode,
+    ToggleLayerVisibility, ToggleMip, ToggleOutline, ToggleOverlay, ToggleRadiological, ZoomIn,
+    ZoomOut,
 };
 use crate::theme::ActiveTheme;
 
-use super::{Layout, Viewer};
+use super::{Layout, Viewer, WindowPreset};
 
 impl Viewer {
     pub(super) fn close_window(
@@ -400,6 +403,34 @@ impl Viewer {
         };
         self.dialog_layer.update(cx, |layer, cx| {
             layer.open(title, px(440.0), content, window, cx)
+        });
+    }
+
+    pub(super) fn apply_window_preset_action(
+        &mut self,
+        action: &ApplyWindowPreset,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let presets = &cx.global::<Settings>().window_presets;
+        let preset = presets
+            .get(action.0)
+            .map(|preset| WindowPreset::Limits(preset.low, preset.high));
+        if let (Some(preset), Some(index)) = (preset, self.selected_layer()) {
+            let load_id = self.layers[index].load_id;
+            self.apply_window_preset(load_id, preset, cx);
+        }
+    }
+
+    pub(super) fn open_settings(
+        &mut self,
+        _: &OpenSettings,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let form = cx.new(|cx| SettingsForm::new(window, cx));
+        self.dialog_layer.update(cx, |layer, cx| {
+            layer.open_view("Settings", px(520.0), form, window, cx)
         });
     }
 }

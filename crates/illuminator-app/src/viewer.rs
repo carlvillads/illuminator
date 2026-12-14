@@ -734,6 +734,8 @@ impl Render for Viewer {
             .on_action(cx.listener(Self::zoom_in))
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::reset_zoom))
+            .on_action(cx.listener(Self::apply_window_preset_action))
+            .on_action(cx.listener(Self::open_settings))
             .on_drop(cx.listener(|viewer, paths: &ExternalPaths, _, _| {
                 for path in paths.paths() {
                     viewer.loader.enqueue(path.clone());
