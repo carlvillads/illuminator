@@ -19,7 +19,9 @@ pub use button::Button;
 pub use checkbox::Checkbox;
 pub use dialog::DialogLayer;
 pub use hover_card::HoverCard;
-pub use input::{Input, InputEvent, InputState};
+pub use input::{
+    CopySelection, CutSelection, Input, InputEvent, InputState, PasteClipboard, SelectAll,
+};
 pub use line_chart::LineChart;
 pub use popup_menu::{PopupMenu, PopupMenuItem};
 pub use progress::progress_bar;

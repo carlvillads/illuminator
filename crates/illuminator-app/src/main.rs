@@ -9,6 +9,7 @@ mod assets;
 mod command_line;
 mod controls;
 mod label_statistics;
+mod menus;
 mod screenshot;
 mod settings;
 mod settings_window;
@@ -77,6 +78,7 @@ fn main() {
         theme::initialize(cx);
         settings::initialize(cx);
         shortcuts::bind_keys(cx);
+        menus::initialize(cx);
         // quit when the last window closes
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
