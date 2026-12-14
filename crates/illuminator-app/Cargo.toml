@@ -27,6 +27,10 @@ serde_json.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
+
 [build-dependencies]
 embed-resource.workspace = true
 
@@ -37,6 +41,7 @@ description = "A viewer for medical nifti files"
 category = "Medical"
 authors = ["Carl Villads Priisholm"]
 publisher = "Carl Villads Priisholm"
+copyright = "2026 Carl Villads Priisholm"
 binaries = [{ path = "illuminate", main = true }]
 before-packaging-command = "cargo build --release --locked -p illuminator-app && cargo about generate about.hbs -o ../../target/THIRD_PARTY_LICENSES.html"
 out-dir = "../../target/packages"
