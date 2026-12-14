@@ -83,7 +83,7 @@ impl SettingsForm {
 }
 
 impl Render for SettingsForm {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let header = h_flex()
             .gap_2()
