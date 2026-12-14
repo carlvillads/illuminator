@@ -101,12 +101,12 @@ pub const PLOT_WINDOW_CONTEXT: &str = "Plot";
 pub const SETTINGS_WINDOW_CONTEXT: &str = "Settings";
 const VIEWER_OUTSIDE_TEXT_INPUT: &str = "Viewer && !Input";
 pub const SECONDARY_MODIFIER: &str = if cfg!(target_os = "macos") {
-    "\u{2318}"
+    "\u{2318}" // cmd
 } else {
     "Ctrl+"
 };
 const ALT_MODIFIER: &str = if cfg!(target_os = "macos") {
-    "\u{2325}"
+    "\u{2325}" // opt
 } else {
     "Alt+"
 };
@@ -197,7 +197,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("=", ZoomIn, outside_text_input),
         KeyBinding::new("-", ZoomOut, outside_text_input),
         KeyBinding::new("0", ResetZoom, outside_text_input),
-        KeyBinding::new(secondary_keystroke!(","), OpenSettings, viewer_context),
+        KeyBinding::new(secondary_keystroke!(","), OpenSettings, None),
     ]);
     cx.bind_keys(
         WINDOW_PRESET_KEYS
@@ -208,6 +208,7 @@ pub fn bind_keys(cx: &mut App) {
             }),
     );
     cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &OpenSettings, cx| crate::settings_window::SettingsWindow::open(cx));
 }
 
 pub fn help_entries() -> Vec<(String, &'static str)> {

@@ -4,15 +4,13 @@ use gpui::{App, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::controls::{h_flex, v_flex};
 use crate::settings::Settings;
-use crate::settings_window::SettingsWindow;
 use crate::shortcuts::{
     self, ApplyWindowPreset, CenterCursor, CloseLayer, CloseWindow, CycleCornerText, FitWindow,
     LayoutCompare, LayoutGrid, LayoutLightbox, LayoutOrthogonal, LayoutSingle, MoveLayerDown,
     MoveLayerUp, NextColormap, NextFrame, NextLayer, NextSlice, NextSlicePage, OpenFiles,
-    OpenSettings, PreviousFrame, PreviousLayer, PreviousSlice, PreviousSlicePage, ReloadLayer,
-    ResetZoom, ShowHelp, ToggleCrosshair, ToggleCursorSynchronization, ToggleLabelMode,
-    ToggleLayerVisibility, ToggleMip, ToggleOutline, ToggleOverlay, ToggleRadiological, ZoomIn,
-    ZoomOut,
+    PreviousFrame, PreviousLayer, PreviousSlice, PreviousSlicePage, ReloadLayer, ResetZoom,
+    ShowHelp, ToggleCrosshair, ToggleCursorSynchronization, ToggleLabelMode, ToggleLayerVisibility,
+    ToggleMip, ToggleOutline, ToggleOverlay, ToggleRadiological, ZoomIn, ZoomOut,
 };
 use crate::theme::ActiveTheme;
 
@@ -432,14 +430,5 @@ impl Viewer {
             let load_id = self.layers[index].load_id;
             self.apply_window_preset(load_id, preset, cx);
         }
-    }
-
-    pub(super) fn open_settings(
-        &mut self,
-        _: &OpenSettings,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        SettingsWindow::open(cx);
     }
 }

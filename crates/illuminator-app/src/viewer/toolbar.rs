@@ -9,6 +9,7 @@ use illuminator_core::geometry::ViewPlane;
 
 use crate::assets::ApplicationUiIcon;
 use crate::controls::{Button, PopupMenuItem, h_flex};
+use crate::settings_window::SettingsWindow;
 use crate::shortcuts::{
     self, CopyScreenshot, CycleCornerText, LayoutCompare, LayoutGrid, LayoutLightbox,
     LayoutOrthogonal, LayoutSingle, OpenSettings, SECONDARY_MODIFIER, SaveScreenshot, ShowHelp,
@@ -267,9 +268,7 @@ impl Viewer {
             .child(
                 toolbar_button(SETTINGS)
                 .tooltip_with_action("Settings", &OpenSettings, context)
-                .on_click(cx.listener(|viewer, _, window, cx| {
-                    viewer.open_settings(&OpenSettings, window, cx);
-                })),
+                .on_click(|_, _, cx| SettingsWindow::open(cx)),
             )
             .child(
                 toolbar_button(HELP)
