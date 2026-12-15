@@ -68,19 +68,14 @@ pub fn format_value(value: f64) -> String {
     }
 }
 
+/// A titled section of the sidebar
 pub fn panel(title: impl Into<SharedString>, cx: &App) -> Div {
-    let theme = cx.theme();
-    v_flex()
-        .gap_1p5()
-        .p_1p5()
-        .rounded(theme.radius_lg)
-        .bg(theme.muted)
-        .child(
-            div()
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title.into()),
-        )
+    v_flex().gap_1p5().child(
+        div()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(title.into()),
+    )
 }
 
 /// Title inside a panel
@@ -92,7 +87,7 @@ pub fn section_title(text: impl Into<SharedString>, cx: &App) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(theme.muted_foreground)
         .child(text.into())
-        .child(div().flex_1().h(px(1.0)).bg(theme.background))
+        .child(div().flex_1().h(px(1.0)).bg(theme.list))
 }
 
 pub fn colormap_strip(colormap: Colormap, labels: bool, segment_count: usize) -> Div {

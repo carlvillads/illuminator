@@ -66,7 +66,7 @@ impl RenderOnce for Checkbox {
             .border_1()
             .map(|indicator| {
                 if checked {
-                    indicator.border_color(theme.primary).bg(theme.primary)
+                    indicator.border_color(theme.input_border).bg(theme.primary)
                 } else {
                     indicator
                         .border_color(theme.input_border)

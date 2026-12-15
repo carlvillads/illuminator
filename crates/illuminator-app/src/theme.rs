@@ -31,7 +31,6 @@ pub struct Theme {
     pub radius_lg: Pixels,
     // surfaces
     pub background: Hsla,
-    pub muted: Hsla,
     pub secondary: Hsla,
     pub sidebar: Hsla,
     pub list: Hsla,
@@ -46,7 +45,6 @@ pub struct Theme {
     // lines
     pub border: Hsla,
     pub input_border: Hsla,
-    pub sidebar_border: Hsla,
     pub title_bar_border: Hsla,
     pub status_bar_border: Hsla,
     pub window_border: Hsla,
@@ -80,12 +78,11 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
         font_family: "Source Sans 3",
         font_size: px(14.0),
         radius: px(2.0),
-        radius_lg: px(3.0),
+        radius_lg: px(5.0),
 
         background: color(0x363636),
-        muted: color(0x3e3e3e),
         secondary: color(0x181818),
-        sidebar: color(0x363636),
+        sidebar: color(0x2a2a2a),
         list: color(0x242424),
         title_bar: color(0x2a2a2a),
         status_bar: color(0x2a2a2a),
@@ -98,7 +95,6 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
 
         border: color(0x111111),
         input_border: color(0x111111),
-        sidebar_border: color(0x2a2a2a),
         title_bar_border: color(0x2a2a2a),
         status_bar_border: color(0x2a2a2a),
         window_border: color(0x111111),
@@ -106,7 +102,7 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
 
         button: color(0x464646),
         button_foreground: color(0xd6d6d6),
-        button_hover: color(0x5d5d5d),
+        button_hover: color(0x6a6a6a),
         button_active: color(0x2e2e2e),
         secondary_hover: tint(0xffffff14),
         secondary_active: tint(0xffffff26),

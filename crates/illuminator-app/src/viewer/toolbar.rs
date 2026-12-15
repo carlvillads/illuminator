@@ -23,10 +23,9 @@ use crate::theme::ActiveTheme;
 use super::{CornerTextLevel, Layout, TOOLBAR_HEIGHT, Viewer, window_insets};
 
 const BUTTON_PADDING: f32 = 0.5;
-const TOOLBAR_GAP: f32 = 0.25;
+const SEGMENT_GAP: f32 = 0.125;
+const GROUP_GAP: f32 = 1.0;
 const TOOLBAR_PADDING: f32 = 0.5;
-const SEPARATOR_MARGIN: f32 = 0.25;
-const SEPARATOR_WIDTH: f32 = 1.0;
 const N_ICON_BUTTONS: usize = 3;
 const ICON_BUTTON_WIDTH: f32 = 1.5;
 
@@ -103,8 +102,7 @@ impl Viewer {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme();
-        let (border, background, bottom_border) =
-            (theme.border, theme.title_bar, theme.title_bar_border);
+        let (background, bottom_border) = (theme.title_bar, theme.title_bar_border);
         let show_plane_buttons = self.layout.axis().is_some();
         let show_synchronization_button = !self.layout.is_overlaid();
         let show_labels =
@@ -113,7 +111,7 @@ impl Viewer {
         let axis = self.current_axis();
         let viewer = cx.entity().downgrade();
         let toolbar_button = |tool: ToolbarButton| {
-            let button = Button::new(tool.id).ghost().small();
+            let button = Button::new(tool.id).subtle().small();
             if show_labels {
                 button.label(tool.text)
             } else {
@@ -129,7 +127,7 @@ impl Viewer {
             };
         let plane_button = |(axis, text, tooltip): (ViewPlane, &'static str, &'static str)| {
             Button::new(text)
-                .ghost()
+                .subtle()
                 .small()
                 .label(text)
                 .tooltip(tooltip)
@@ -138,142 +136,168 @@ impl Viewer {
                     viewer.set_layout(viewer.layout.with_axis(axis), cx);
                 }))
         };
-        let separator = || div().w(px(SEPARATOR_WIDTH)).h(px(18.0)).mx_1().bg(border);
+        let group = || h_flex().gap_0p5();
+
+        let screenshot_tooltip = format!(
+            "Copy ({SECONDARY_MODIFIER}C) or save ({SECONDARY_MODIFIER}E) view as an image"
+        );
 
         h_flex()
             .h(px(TOOLBAR_HEIGHT))
             .flex_none()
             .px_2()
-            .gap_1()
+            .gap_4()
             .bg(background)
             .border_b_1()
             .border_color(bottom_border)
-            .child(layout_button(
-                ORTHOGONAL,
-                "All layers three planes",
-                &LayoutOrthogonal,
-                Layout::Orthogonal,
-            ))
-            .child(layout_button(
-                COMPARE,
-                "Side by side three planes",
-                &LayoutCompare,
-                Layout::Compare,
-            ))
-            .child(layout_button(
-                GRID,
-                "Side by side one plane",
-                &LayoutGrid,
-                Layout::Grid(axis),
-            ))
-            .child(layout_button(
-                SINGLE,
-                "Single view",
-                &LayoutSingle,
-                Layout::Single { axis, layer: None },
-            ))
-            .child(layout_button(
-                LIGHTBOX,
-                "Lightbox view",
-                &LayoutLightbox,
-                Layout::Lightbox(axis),
-            ))
-            .when(show_plane_buttons, |bar| {
-                bar.child(separator()).children(PLANES.map(plane_button))
-            })
-            .child(separator())
             .child(
-                toolbar_button(CROSSHAIR)
-                    .selected(self.show_crosshair)
-                    .tooltip_with_action("Crosshair", &ToggleCrosshair, context)
-                    .on_click(cx.listener(|viewer, _, window, cx| {
-                        viewer.toggle_crosshair(&ToggleCrosshair, window, cx);
-                    })),
-            )
-            .child(
-                toolbar_button(MIP)
-                    .selected(self.show_mip)
-                    .tooltip_with_action("Maximum Intensity Projection (MIP)", &ToggleMip, context)
-                    .on_click(cx.listener(|viewer, _, window, cx| {
-                        viewer.toggle_mip(&ToggleMip, window, cx);
-                    })),
-            )
-            .child(
-                toolbar_button(RADIOLOGICAL)
-                    .selected(self.radiological)
-                    .tooltip_with_action("Radiological convention", &ToggleRadiological, context)
-                    .on_click(cx.listener(|viewer, _, window, cx| {
-                        viewer.toggle_radiological(&ToggleRadiological, window, cx);
-                    })),
-            )
-            .child(
-                toolbar_button(CORNER_TEXT)
-                    .selected(self.corner_text != CornerTextLevel::Off)
-                    .tooltip_with_action(
-                        format!("Text overlay: {}", self.corner_text.name()),
-                        &CycleCornerText,
-                        context,
-                    )
-                    .on_click(cx.listener(|viewer, _, window, cx| {
-                        viewer.cycle_corner_text(&CycleCornerText, window, cx);
-                    })),
-            )
-            .when(show_synchronization_button, |bar| {
-                bar.child(
-                    toolbar_button(CURSOR_SYNCHRONIZATION)
-                        .selected(self.cursor_synchronization)
-                        .tooltip_with_action("Sync cursors", &ToggleCursorSynchronization, context)
-                        .on_click(cx.listener(|viewer, _, window, cx| {
-                            viewer.toggle_curson_synchronization(&ToggleCursorSynchronization, window, cx);
-                        })),
-                )
-            })
-            .child(div().flex_1())
-            .child(
-                Button::new("image")
-                    .ghost()
-                    .small()
-                    .icon(ApplicationUiIcon::Camera)
-                    .tooltip(format!(
-                        "Copy ({SECONDARY_MODIFIER}C) or save ({SECONDARY_MODIFIER}E) view as an image"
+                group()
+                    .child(layout_button(
+                        ORTHOGONAL,
+                        "All layers three planes",
+                        &LayoutOrthogonal,
+                        Layout::Orthogonal,
                     ))
-                    .dropdown_menu(move |menu, _, _| {
-                        let (copy, save) = (viewer.clone(), viewer.clone());
-                        menu.item(PopupMenuItem::new("Copy image").on_click(
-                            move |_, window, cx| {
-                                let _ = copy.update(cx, |viewer, cx| {
-                                    viewer.copy_screenshot(&CopyScreenshot, window, cx);
-                                });
-                            },
-                        ))
-                        .item(
-                            PopupMenuItem::new("Save image\u{2026}").on_click(
-                                move |_, window, cx| {
-                                    let _ = save.update(cx, |viewer, cx| {
-                                        viewer.save_screenshot(&SaveScreenshot, window, cx);
-                                    });
-                                },
-                            ),
+                    .child(layout_button(
+                        COMPARE,
+                        "Side by side three planes",
+                        &LayoutCompare,
+                        Layout::Compare,
+                    ))
+                    .child(layout_button(
+                        GRID,
+                        "Side by side one plane",
+                        &LayoutGrid,
+                        Layout::Grid(axis),
+                    ))
+                    .child(layout_button(
+                        SINGLE,
+                        "Single view",
+                        &LayoutSingle,
+                        Layout::Single { axis, layer: None },
+                    ))
+                    .child(layout_button(
+                        LIGHTBOX,
+                        "Lightbox view",
+                        &LayoutLightbox,
+                        Layout::Lightbox(axis),
+                    )),
+            )
+            .when(show_plane_buttons, |bar| {
+                bar.child(group().children(PLANES.map(plane_button)))
+            })
+            .child(
+                group()
+                    .child(
+                        toolbar_button(CROSSHAIR)
+                            .selected(self.show_crosshair)
+                            .tooltip_with_action("Crosshair", &ToggleCrosshair, context)
+                            .on_click(cx.listener(|viewer, _, window, cx| {
+                                viewer.toggle_crosshair(&ToggleCrosshair, window, cx);
+                            })),
+                    )
+                    .child(
+                        toolbar_button(MIP)
+                            .selected(self.show_mip)
+                            .tooltip_with_action(
+                                "Maximum Intensity Projection (MIP)",
+                                &ToggleMip,
+                                context,
+                            )
+                            .on_click(cx.listener(|viewer, _, window, cx| {
+                                viewer.toggle_mip(&ToggleMip, window, cx);
+                            })),
+                    )
+                    .child(
+                        toolbar_button(RADIOLOGICAL)
+                            .selected(self.radiological)
+                            .tooltip_with_action(
+                                "Radiological convention",
+                                &ToggleRadiological,
+                                context,
+                            )
+                            .on_click(cx.listener(|viewer, _, window, cx| {
+                                viewer.toggle_radiological(&ToggleRadiological, window, cx);
+                            })),
+                    )
+                    .child(
+                        toolbar_button(CORNER_TEXT)
+                            .selected(self.corner_text != CornerTextLevel::Off)
+                            .tooltip_with_action(
+                                format!("Text overlay: {}", self.corner_text.name()),
+                                &CycleCornerText,
+                                context,
+                            )
+                            .on_click(cx.listener(|viewer, _, window, cx| {
+                                viewer.cycle_corner_text(&CycleCornerText, window, cx);
+                            })),
+                    )
+                    .when(show_synchronization_button, |toggles| {
+                        toggles.child(
+                            toolbar_button(CURSOR_SYNCHRONIZATION)
+                                .selected(self.cursor_synchronization)
+                                .tooltip_with_action(
+                                    "Sync cursors",
+                                    &ToggleCursorSynchronization,
+                                    context,
+                                )
+                                .on_click(cx.listener(|viewer, _, window, cx| {
+                                    viewer.toggle_curson_synchronization(
+                                        &ToggleCursorSynchronization,
+                                        window,
+                                        cx,
+                                    );
+                                })),
                         )
                     }),
             )
+            .child(div().flex_1())
             .child(
-                Button::new("settings")
-                    .ghost()
-                    .small()
-                    .icon(ApplicationUiIcon::Settings)
-                    .tooltip_with_action("Settings", &OpenSettings, context)
-                    .on_click(|_, _, cx| SettingsWindow::open(cx)),
-            )
-            .child(
-                Button::new("help")
-                    .ghost()
-                    .small()
-                    .icon(ApplicationUiIcon::Help)
-                    .tooltip_with_action("Shortcuts", &ShowHelp, context)
-                    .on_click(cx.listener(|viewer, _, window, cx| {
-                        viewer.show_help(&ShowHelp, window, cx);
-                    })),
+                group()
+                    .child(
+                        Button::new("image")
+                            .ghost()
+                            .small()
+                            .icon(ApplicationUiIcon::Camera)
+                            .tooltip(screenshot_tooltip)
+                            .dropdown_menu(move |menu, _, _| {
+                                let (copy, save) = (viewer.clone(), viewer.clone());
+                                menu.item(PopupMenuItem::new("Copy image").on_click(
+                                    move |_, window, cx| {
+                                        let _ = copy.update(cx, |viewer, cx| {
+                                            viewer.copy_screenshot(&CopyScreenshot, window, cx);
+                                        });
+                                    },
+                                ))
+                                .item(
+                                    PopupMenuItem::new("Save image\u{2026}").on_click(
+                                        move |_, window, cx| {
+                                            let _ = save.update(cx, |viewer, cx| {
+                                                viewer.save_screenshot(&SaveScreenshot, window, cx);
+                                            });
+                                        },
+                                    ),
+                                )
+                            }),
+                    )
+                    .child(
+                        Button::new("settings")
+                            .ghost()
+                            .small()
+                            .icon(ApplicationUiIcon::Settings)
+                            .tooltip_with_action("Settings", &OpenSettings, context)
+                            .on_click(|_, _, cx| SettingsWindow::open(cx)),
+                    )
+                    .child(
+                        Button::new("help")
+                            .ghost()
+                            .small()
+                            .icon(ApplicationUiIcon::Help)
+                            .tooltip_with_action("Shortcuts", &ShowHelp, context)
+                            .on_click(cx.listener(|viewer, _, window, cx| {
+                                viewer.show_help(&ShowHelp, window, cx);
+                            })),
+                    ),
             )
     }
 }
@@ -304,8 +328,9 @@ fn toolbar_fits_text(
     if show_plane_buttons {
         labels.extend(PLANES.map(|(_, text, _)| text));
     }
-    let separators = 1 + usize::from(show_plane_buttons);
-    let children = labels.len() + N_ICON_BUTTONS + separators + 1;
+    // the icon buttons are a group too
+    let groups = 3 + usize::from(show_plane_buttons);
+    let buttons = labels.len() + N_ICON_BUTTONS;
     let font_size = rems(0.875).to_pixels(window.rem_size());
     let font = theme::interface_font(cx);
     let text_width: f32 = labels
@@ -330,8 +355,8 @@ fn toolbar_fits_text(
     let required_width = text_width
         + labels.len() as f32 * 2.0 * BUTTON_PADDING * rem
         + N_ICON_BUTTONS as f32 * ICON_BUTTON_WIDTH * rem
-        + (children - 1) as f32 * TOOLBAR_GAP * rem
-        + separators as f32 * (SEPARATOR_WIDTH + 2.0 * SEPARATOR_MARGIN * rem)
+        + (buttons - groups) as f32 * SEGMENT_GAP * rem
+        + groups as f32 * GROUP_GAP * rem
         + 2.0 * TOOLBAR_PADDING * rem;
     let frame = window_insets(window);
     let available = f32::from(window.viewport_size().width) - frame.left - frame.right;

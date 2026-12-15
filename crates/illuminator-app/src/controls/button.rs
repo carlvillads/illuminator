@@ -38,6 +38,8 @@ impl MenuState {
 pub enum ButtonStyle {
     #[default]
     Filled,
+    /// A box one shade lighter than the toolbar
+    Subtle,
     Primary,
     Ghost,
     Outline,
@@ -98,6 +100,11 @@ impl Button {
 
     pub fn primary(mut self) -> Self {
         self.style = ButtonStyle::Primary;
+        self
+    }
+
+    pub fn subtle(mut self) -> Self {
+        self.style = ButtonStyle::Subtle;
         self
     }
 
@@ -210,6 +217,13 @@ fn palette(style: ButtonStyle, selected: bool, cx: &App) -> Palette {
             foreground: theme.button_foreground,
             border: theme.border,
         },
+        ButtonStyle::Subtle => Palette {
+            background: theme.background,
+            hover: theme.button_hover,
+            active: theme.button_active,
+            foreground: theme.foreground,
+            border: transparent,
+        },
         ButtonStyle::Ghost | ButtonStyle::Outline | ButtonStyle::Primary => Palette {
             background: transparent,
             hover: theme.secondary_hover,
@@ -225,8 +239,11 @@ fn palette(style: ButtonStyle, selected: bool, cx: &App) -> Palette {
 }
 
 impl RenderOnce for Button {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let palette = palette(self.style, self.selected, cx);
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let mut palette = palette(self.style, self.selected, cx);
+        if let Some(color) = self.text_style().color {
+            palette.foreground = color;
+        }
         let radius = cx.theme().radius;
         let icon_only = self.label.is_none() && self.children.is_empty() && !self.dropdown_caret;
         let interactive = !self.disabled;
@@ -256,10 +273,6 @@ impl RenderOnce for Button {
             } else {
                 palette.background
             })
-            .when(
-                matches!(self.style, ButtonStyle::Filled | ButtonStyle::Outline),
-                |button| button.border_1().border_color(palette.border),
-            )
             .map(|button| match (self.size, icon_only) {
                 (ButtonSize::XSmall, true) => button.size_5(),
                 (ButtonSize::Small, true) => button.size_6(),
@@ -267,6 +280,9 @@ impl RenderOnce for Button {
                 (ButtonSize::Small, false) => button.h_6().px_2().text_sm(),
             })
             .when(self.disabled, |button| button.opacity(0.5))
+            .when(self.style == ButtonStyle::Outline, |button| {
+                button.border_1().border_color(palette.border)
+            })
             .when(interactive, |button| {
                 button
                     .hover(move |style| style.bg(palette.hover))

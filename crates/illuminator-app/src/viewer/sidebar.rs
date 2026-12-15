@@ -31,23 +31,29 @@ const LIGHTBOX_STEPS: [usize; 6] = [1, 2, 3, 4, 5, 10];
 impl Viewer {
     pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (border, sidebar) = (theme.sidebar_border, theme.sidebar);
-        v_flex()
-            .id("sidebar")
+        let (sidebar, panel, radius) = (theme.sidebar, theme.background, theme.radius_lg);
+        // one rounded panel inside a strip of the window color
+        div()
             .w(px(SIDEBAR_WIDTH))
             .h_full()
             .flex_none()
-            .p_1p5()
-            .gap_2()
-            .overflow_y_scroll()
+            .p_1()
             .bg(sidebar)
-            .border_l_1()
-            .border_color(border)
-            .text_sm()
-            .child(self.render_load_list(cx))
-            .child(self.render_layer_list(cx))
-            .child(self.render_layer_settings(cx))
-            .child(self.render_view_settings(cx))
+            .child(
+                v_flex()
+                    .id("sidebar")
+                    .size_full()
+                    .p_1p5()
+                    .gap_3()
+                    .overflow_y_scroll()
+                    .rounded(radius)
+                    .bg(panel)
+                    .text_sm()
+                    .child(self.render_load_list(cx))
+                    .child(self.render_layer_list(cx))
+                    .child(self.render_layer_settings(cx))
+                    .child(self.render_view_settings(cx)),
+            )
     }
 
     fn render_load_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -86,12 +92,8 @@ impl Viewer {
 
     /// One row per layer
     fn render_layer_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (muted, list, radius) = (theme.muted_foreground, theme.list, theme.radius);
+        let muted = cx.theme().muted_foreground;
         let rows = v_flex()
-            .p_0p5()
-            .rounded(radius)
-            .bg(list)
             .when(self.layers.is_empty(), |list| {
                 list.child(
                     div()
@@ -142,13 +144,17 @@ impl Viewer {
     fn render_layer_row(&self, index: usize, cx: &mut Context<Self>) -> HoverCard {
         let theme = cx.theme();
         let selected = index == self.selected_layer;
-        let (active, active_text, hover, info, radius) = (
+        let (active, active_text, hover, info) = (
             theme.accent,
             theme.accent_foreground,
             theme.list_hover,
             theme.info,
-            theme.radius,
         );
+        let icon_color = if selected {
+            active_text
+        } else {
+            theme.foreground
+        };
         let muted = if selected {
             active_text.opacity(0.7)
         } else {
@@ -168,7 +174,6 @@ impl Viewer {
             .gap_1()
             .h(px(24.0))
             .px_1()
-            .rounded(radius)
             .map(|row| {
                 if selected {
                     row.bg(active).text_color(active_text)
@@ -186,6 +191,7 @@ impl Viewer {
                 Button::new(("layer-visible", index))
                     .ghost()
                     .xsmall()
+                    .text_color(icon_color)
                     .icon(if layer.visible {
                         ApplicationUiIcon::View
                     } else {
@@ -223,6 +229,7 @@ impl Viewer {
                         Button::new(("layer-reveal", index))
                             .ghost()
                             .xsmall()
+                            .text_color(icon_color)
                             .icon(ApplicationUiIcon::FolderOpen)
                             .tooltip(REVEAL_LABEL)
                             .on_click(move |_, _, cx| {
@@ -236,6 +243,7 @@ impl Viewer {
                         Button::new(("layer-reload", index))
                             .ghost()
                             .xsmall()
+                            .text_color(icon_color)
                             .icon(ApplicationUiIcon::Reload)
                             .tooltip_with_action("Reload from disk", &ReloadLayer, context)
                             .on_click(cx.listener(move |viewer, _, _, _| {
@@ -246,6 +254,7 @@ impl Viewer {
                         Button::new(("layer-close", index))
                             .ghost()
                             .xsmall()
+                            .text_color(icon_color)
                             .icon(ApplicationUiIcon::Close)
                             .tooltip_with_action("Close", &CloseLayer, context)
                             .on_click(cx.listener(move |viewer, _, _, cx| {
