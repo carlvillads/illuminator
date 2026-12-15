@@ -2558,7 +2558,7 @@ dependencies = [
  "raw-window-handle",
  "rfd",
  "serde",
- "serde_json",
+ "toml 1.1.6+spec-1.1.0",
  "unicode-segmentation",
  "url",
  "windows 0.62.2",
