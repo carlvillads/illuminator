@@ -32,7 +32,10 @@ pub fn save(settings: &Settings) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    fs::write(path, serde_json::to_string_pretty(settings)?)
+    fs::write(
+        path,
+        toml::to_string_pretty(settings).map_err(std::io::Error::other)?,
+    )
 }
 
 /// Puts `path` first among the recent files, and tells the OS and menu bar
@@ -74,8 +77,8 @@ fn load() -> Settings {
     let Ok(text) = fs::read_to_string(&path) else {
         return Settings::default(); // first run of illuminator
     };
-    serde_json::from_str(&text).unwrap_or_else(|error| {
-        let backup = path.with_extension("json.broken");
+    toml::from_str(&text).unwrap_or_else(|error| {
+        let backup = path.with_extension("toml.broken");
         eprintln!("Illuminator could not read {}: {error}", path.display());
         let _ = fs::rename(&path, backup);
         Settings::default()
@@ -94,7 +97,7 @@ fn path() -> Option<PathBuf> {
             _ => home()?.join(".config"),
         }
     };
-    Some(config.join("illuminator").join("settings.json"))
+    Some(config.join("illuminator").join("settings.toml"))
 }
 
 #[cfg(test)]
@@ -104,14 +107,14 @@ mod tests {
 
     #[test]
     fn an_empty_file_loads_as_defaults() {
-        let settings: Settings = serde_json::from_str("{}").unwrap();
+        let settings: Settings = toml::from_str("").unwrap();
         assert!(settings.window_presets.is_empty());
     }
 
     #[test]
     fn a_hand_written_file_loads() {
-        let text = r#"{ "window_presets": [{ "name": "Liver", "low": -10, "high": 140 }] }"#;
-        let settings: Settings = serde_json::from_str(text).unwrap();
+        let text = "[[window_presets]]\nname = \"Liver\"\nlow = -10\nhigh = 140\n";
+        let settings: Settings = toml::from_str(text).unwrap();
         assert_eq!(settings.window_presets[0].high, 140.0);
     }
 
