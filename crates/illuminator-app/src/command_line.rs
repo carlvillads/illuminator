@@ -24,7 +24,7 @@ pub struct CommandLine {
     #[arg(short, long, value_parser = colormap_parser())]
     pub colormap: Vec<Colormap>,
 
-    /// Which layout to open [default: ortho]
+    /// Which layout to open [default: compare for 2+ FILEs else ortho]
     #[arg(long, value_enum)]
     pub layout: Option<LayoutName>,
 

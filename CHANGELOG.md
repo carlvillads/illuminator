@@ -15,6 +15,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Sample colormaps into 4096 colors instead of 1024.
 - Dark open and save dialogs, alerts and About panel (macOS) and dark title bars (Windows).
 - Changed the screenshot, settings, and help buttons in the toolbar to icons instead of text.
+- Opening two or more volumes at once now starts illuminator in compare layout.
 
 ### Added
 

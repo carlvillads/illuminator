@@ -413,6 +413,12 @@ impl Viewer {
             let _ = change_sender.unbounded_send(());
         });
         let mut requested_colormaps = HashMap::new();
+        let default_layout = if command_line.files.len() > 1 {
+            // default to "compare" when more than one file is loaded at once (in a new instance/window)
+            LayoutName::Compare
+        } else {
+            LayoutName::Orthogonal
+        };
         for (file, colormap) in command_line.files.into_iter().zip(command_line.colormaps) {
             let load_id = loader.enqueue(file);
             if let Some(colormap) = colormap {
@@ -425,7 +431,7 @@ impl Viewer {
             .map(|file| loader.enqueue(file))
             .collect();
         let axis = command_line.plane.map_or(ViewPlane::Axial, ViewPlane::from);
-        let layout = match command_line.layout.unwrap_or(LayoutName::Orthogonal) {
+        let layout = match command_line.layout.unwrap_or(default_layout) {
             LayoutName::Orthogonal => Layout::Orthogonal,
             LayoutName::Compare => Layout::Compare,
             LayoutName::Grid => Layout::Grid(axis),
@@ -447,7 +453,11 @@ impl Viewer {
         });
         let open_requests = cx.spawn_in(window, async move |this, cx| {
             while let Some(paths) = open_requests.next().await {
-                let delivered = this.update_in(cx, |viewer, window, _| {
+                let delivered = this.update_in(cx, |viewer, window, cx| {
+                    let empty = viewer.layers.is_empty() && viewer.loader.statuses().is_empty();
+                    if paths.len() > 1 && empty && viewer.layout == Layout::Orthogonal {
+                        viewer.set_layout(Layout::Compare, cx);
+                    }
                     for path in paths {
                         viewer.loader.enqueue(path);
                     }
