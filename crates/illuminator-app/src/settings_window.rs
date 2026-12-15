@@ -12,7 +12,7 @@ use crate::shortcuts::{self, CloseWindow, window_preset_keys};
 use crate::theme::{self, ActiveTheme};
 use crate::ui::{parse_value, title_bar};
 
-const WINDOW_SIZE: (f32, f32) = (480.0, 650.0);
+const WINDOW_SIZE: (f32, f32) = (560.0, 650.0);
 const SIDEBAR_WIDTH: f32 = 120.0;
 const KEYS_WIDTH: f32 = 32.0;
 const NUMBER_BOX_WIDTH: f32 = 72.0;
