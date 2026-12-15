@@ -7,7 +7,7 @@ use crate::controls::window_frame::{draws_title_bar, window_options};
 use crate::controls::{
     Button, Checkbox, Input, InputEvent, InputState, WindowFrame, h_flex, v_flex,
 };
-use crate::settings::{self, CustomWindowPreset, Settings};
+use crate::settings::{self, DisplayWindowPreset, Settings};
 use crate::shortcuts::{self, CloseWindow, window_preset_keys};
 use crate::theme::{self, ActiveTheme};
 use crate::ui::{parse_value, title_bar};
@@ -99,11 +99,23 @@ impl SettingsWindow {
             presets: Vec::new(),
             error: None,
         };
+        settings_window.add_saved_rows(window, cx);
+        settings_window
+    }
+
+    /// One row of text fields for each saved preset
+    fn add_saved_rows(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for preset in cx.global::<Settings>().window_presets.clone() {
             let texts = [preset.name, preset.low.to_string(), preset.high.to_string()];
-            settings_window.add_row(texts, window, cx);
+            self.add_row(texts, window, cx);
         }
-        settings_window
+    }
+
+    fn restore_default_presets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        settings::restore_default_presets(&mut cx.global_mut::<Settings>().window_presets);
+        self.presets.clear();
+        self.add_saved_rows(window, cx);
+        self.write(cx);
     }
 
     fn add_row(&mut self, texts: [String; 3], window: &mut Window, cx: &mut Context<Self>) {
@@ -142,7 +154,7 @@ impl SettingsWindow {
             let high = parse_value(&row.high.read(cx).value());
             match (low, high) {
                 (Some(low), Some(high)) if !name.is_empty() && low < high => {
-                    presets.push(CustomWindowPreset { name, low, high });
+                    presets.push(DisplayWindowPreset { name, low, high });
                 }
                 _ => {
                     let message =
@@ -239,16 +251,28 @@ impl SettingsWindow {
             .children((!self.presets.is_empty()).then_some(header))
             .children(rows)
             .child(
-                h_flex().gap_2().child(div().w(px(KEYS_WIDTH))).child(
-                    Button::new("add-preset")
-                        .outline()
-                        .xsmall()
-                        .label("Add preset")
-                        .on_click(cx.listener(|settings, _, window, cx| {
-                            settings.add_row(Default::default(), window, cx);
-                            cx.notify();
-                        })),
-                ),
+                h_flex()
+                    .gap_2()
+                    .child(div().w(px(KEYS_WIDTH)))
+                    .child(
+                        Button::new("add-preset")
+                            .outline()
+                            .xsmall()
+                            .label("Add preset")
+                            .on_click(cx.listener(|settings, _, window, cx| {
+                                settings.add_row(Default::default(), window, cx);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("restore-presets")
+                            .outline()
+                            .xsmall()
+                            .label("Restore defaults")
+                            .on_click(cx.listener(|settings_window, _, window, cx| {
+                                settings_window.restore_default_presets(window, cx);
+                            })),
+                    ),
             )
             .children(
                 self.error

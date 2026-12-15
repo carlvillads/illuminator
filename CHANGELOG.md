@@ -23,7 +23,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - "Source Sans 3" font
 - CAAI PET rainbow colormap (`caai-rainbow`).
 - Settings window (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>,</kbd> or in toolbar).
-- Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>0</kbd> - <kbd>9</kbd> or in toolbar).
+- Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>1</kbd> - <kbd>0</kbd> or in toolbar).
 - Menu bar buttons, the standard About panel + more (on macOS).
 - Window menu with Minimize (<kbd>Cmd</kbd>+<kbd>M</kbd>) and Zoom (on macOS).
 - Recently opened files: in File > Open Recent and the Dock icons menu (on macOS), and in the taskbar jump list (on Windows).

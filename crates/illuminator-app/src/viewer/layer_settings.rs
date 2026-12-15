@@ -36,36 +36,11 @@ use super::{
 const HISTOGRAM_HEIGHT: f32 = 56.0;
 const TIME_CURVE_HEIGHT: f32 = 64.0;
 const TRANSFER_STRIP_HEIGHT: f32 = 6.0;
-const WINDOW_PRESETS: &[WindowPresetGroup] = &[
-    WindowPresetGroup {
-        title: "CT (HU)",
-        presets: &[
-            ("Brain  W 80 L 40", WindowPreset::Limits(0.0, 80.0)),
-            ("Subdural  W 200 L 75", WindowPreset::Limits(-25.0, 175.0)),
-            ("Stroke  W 40 L 40", WindowPreset::Limits(20.0, 60.0)),
-            (
-                "Soft tissue  W 400 L 50",
-                WindowPreset::Limits(-150.0, 250.0),
-            ),
-            ("Lung  W 1500 L -600", WindowPreset::Limits(-1350.0, 150.0)),
-            ("Bone  W 1800 L 400", WindowPreset::Limits(-500.0, 1300.0)),
-        ],
-    },
-    WindowPresetGroup {
-        title: "PET (SUV)",
-        presets: &[
-            ("0 to 5", WindowPreset::Limits(0.0, 5.0)),
-            ("0 to 10", WindowPreset::Limits(0.0, 10.0)),
-        ],
-    },
-    WindowPresetGroup {
-        title: "Histogram",
-        presets: &[
-            ("Full range", WindowPreset::Percentiles(0.0, 1.0)),
-            ("1 to 99 %", WindowPreset::Percentiles(0.01, 0.99)),
-            ("5 to 95 %", WindowPreset::Percentiles(0.05, 0.95)),
-        ],
-    },
+/// Windows from the layer's histogram. Presets with fixed limits are in the settings
+const HISTOGRAM_PRESETS: &[(&str, WindowPreset)] = &[
+    ("Full range", WindowPreset::Percentiles(0.0, 1.0)),
+    ("1 to 99 %", WindowPreset::Percentiles(0.01, 0.99)),
+    ("5 to 95 %", WindowPreset::Percentiles(0.05, 0.95)),
 ];
 
 impl Viewer {
@@ -729,7 +704,7 @@ impl Viewer {
                     .collect();
                 if !custom.is_empty() {
                     menu = ui::add_choice_items(
-                        menu.label("Custom"),
+                        menu.label("Presets"),
                         &viewer,
                         custom,
                         move |viewer, preset, _, cx| {
@@ -739,21 +714,12 @@ impl Viewer {
                     .separator();
                 }
 
-                for (n, group) in WINDOW_PRESETS.iter().enumerate() {
-                    if n > 0 {
-                        menu = menu.separator();
-                    }
-                    let choices = group.presets.iter().copied();
-                    menu = ui::add_choice_items(
-                        menu.label(group.title),
-                        &viewer,
-                        choices,
-                        move |viewer, preset, _, cx| {
-                            viewer.apply_window_preset(load_id, preset, cx);
-                        },
-                    );
-                }
-                menu
+                ui::add_choice_items(
+                    menu.label("Histogram"),
+                    &viewer,
+                    HISTOGRAM_PRESETS.iter().copied(),
+                    move |viewer, preset, _, cx| viewer.apply_window_preset(load_id, preset, cx),
+                )
             })
     }
 }
@@ -879,12 +845,6 @@ fn colormap_preview(colormap: Colormap) -> Div {
         .child(colormap.name())
 }
 
-/// Window presets under one heading in the presets menu
-struct WindowPresetGroup {
-    title: &'static str,
-    presets: &'static [(&'static str, WindowPreset)],
-}
-
 /// One column of the sidebar histogram or transfer strip
 struct SidebarColumn {
     /// Place among the columns from left to right
@@ -896,19 +856,15 @@ struct SidebarColumn {
 
 #[cfg(test)]
 mod tests {
-    use super::{WINDOW_PRESETS, WindowPreset};
+    use super::{HISTOGRAM_PRESETS, WindowPreset};
 
     #[test]
-    fn presets_go_from_low_to_high() {
-        for group in WINDOW_PRESETS {
-            for (name, preset) in group.presets {
-                match *preset {
-                    WindowPreset::Limits(low, high) => assert!(low < high, "{name}"),
-                    WindowPreset::Percentiles(low, high) => {
-                        assert!((0.0..high).contains(&low) && high <= 1.0, "{name}");
-                    }
-                }
-            }
+    fn histogram_presets_are_fractions_from_low_to_high() {
+        for (name, preset) in HISTOGRAM_PRESETS {
+            let WindowPreset::Percentiles(low, high) = *preset else {
+                panic!("{name} is not a percentile preset");
+            };
+            assert!((0.0..high).contains(&low) && high <= 1.0, "{name}");
         }
     }
 }

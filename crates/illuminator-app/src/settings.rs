@@ -5,22 +5,60 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub window_presets: Vec<CustomWindowPreset>,
+    pub window_presets: Vec<DisplayWindowPreset>,
     pub recent_files: Vec<PathBuf>,
     pub nearest_neighbor: bool,
 }
 
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            window_presets: default_window_presets(),
+            recent_files: Vec::new(),
+            nearest_neighbor: false,
+        }
+    }
+}
+
+impl Global for Settings {}
+
 #[derive(Clone, Serialize, Deserialize)]
-pub struct CustomWindowPreset {
+pub struct DisplayWindowPreset {
     pub name: String,
     pub low: f64,
     pub high: f64,
 }
 
-impl Global for Settings {}
+/// The presets of a new settings file
+pub fn default_window_presets() -> Vec<DisplayWindowPreset> {
+    [
+        ("CT Brain  W 80 L 40", 0.0, 80.0),
+        ("CT Subdural  W 200 L 75", -25.0, 175.0),
+        ("CT Stroke  W 40 L 40", 20.0, 60.0),
+        ("CT Soft tissue  W 400 L 50", -150.0, 250.0),
+        ("CT Lung  W 1500 L -600", -1350.0, 150.0),
+        ("CT Bone  W 1800 L 400", -500.0, 1300.0),
+        ("PET SUV 0 to 5", 0.0, 5.0),
+        ("PET SUV 0 to 10", 0.0, 10.0),
+    ]
+    .into_iter()
+    .map(|(name, low, high)| DisplayWindowPreset {
+        name: name.into(),
+        low,
+        high,
+    })
+    .collect()
+}
+
+/// Puts the default presets back
+pub fn restore_default_presets(presets: &mut Vec<DisplayWindowPreset>) {
+    let defaults = default_window_presets();
+    presets.retain(|preset| defaults.iter().all(|default| default.name != preset.name));
+    presets.splice(0..0, defaults);
+}
 
 /// Loads the settings file
 pub fn initialize(cx: &mut App) {
@@ -102,13 +140,16 @@ fn path() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Settings, push_recent};
+    use super::{Settings, default_window_presets, push_recent, restore_default_presets};
     use std::path::PathBuf;
 
     #[test]
     fn an_empty_file_loads_as_defaults() {
         let settings: Settings = toml::from_str("").unwrap();
-        assert!(settings.window_presets.is_empty());
+        assert_eq!(
+            settings.window_presets.len(),
+            default_window_presets().len()
+        );
     }
 
     #[test]
@@ -116,6 +157,38 @@ mod tests {
         let text = "[[window_presets]]\nname = \"Liver\"\nlow = -10\nhigh = 140\n";
         let settings: Settings = toml::from_str(text).unwrap();
         assert_eq!(settings.window_presets[0].high, 140.0);
+    }
+
+    #[test]
+    fn removed_presets_stay_removed() {
+        let settings: Settings = toml::from_str("window_presets = []").unwrap();
+        assert!(settings.window_presets.is_empty());
+    }
+
+    #[test]
+    fn restoring_keeps_own_presets_after_the_defaults() {
+        let defaults = default_window_presets();
+        let mut edited = defaults[1].clone();
+        edited.high += 1.0;
+        let mut presets = vec![
+            super::DisplayWindowPreset {
+                name: "Liver".into(),
+                low: -10.0,
+                high: 140.0,
+            },
+            edited,
+        ];
+        restore_default_presets(&mut presets);
+        assert_eq!(presets.len(), defaults.len() + 1);
+        assert_eq!(presets[1].high, defaults[1].high);
+        assert_eq!(presets.last().unwrap().name, "Liver");
+    }
+
+    #[test]
+    fn default_presets_go_from_low_to_high() {
+        for preset in default_window_presets() {
+            assert!(preset.low < preset.high, "{}", preset.name);
+        }
     }
 
     #[test]

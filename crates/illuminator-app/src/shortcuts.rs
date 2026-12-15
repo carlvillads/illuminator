@@ -135,7 +135,7 @@ const WINDOW_PRESET_KEYS: [&str; 10] = [
 ];
 
 pub fn window_preset_keys(index: usize) -> Option<String> {
-    (index < WINDOW_PRESET_KEYS.len()).then(|| format!("{SECONDARY_MODIFIER}{}", index + 1))
+    (index < WINDOW_PRESET_KEYS.len()).then(|| format!("{SECONDARY_MODIFIER}{}", (index + 1) % 10))
 }
 
 pub fn bind_keys(cx: &mut App) {
