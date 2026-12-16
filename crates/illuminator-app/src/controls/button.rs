@@ -352,6 +352,7 @@ impl RenderOnce for Button {
             let dismiss_state = state.clone();
             let list = build_menu(PopupMenu::default(), window, cx)
                 .render(close, window, cx)
+                .occlude()
                 .on_mouse_down_out(move |event, _, cx| {
                     // a press on the button itself closes the menu through its click handler
                     if !dismiss_state
