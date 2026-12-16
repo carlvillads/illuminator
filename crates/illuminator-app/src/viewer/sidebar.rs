@@ -2,8 +2,8 @@
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Anchor, App, AppContext, Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
+    Anchor, AppContext, Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
 use illuminator_core::display::VolumeDisplay;
 use illuminator_core::metadata::strip_extension;
@@ -28,6 +28,7 @@ const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
 const PLAYBACK_FRAME_RATES: [u32; 5] = [1, 2, 5, 10, 20];
 const LIGHTBOX_GRIDS: [(usize, usize); 6] = [(3, 2), (3, 3), (4, 3), (4, 4), (5, 4), (6, 5)];
 const LIGHTBOX_STEPS: [usize; 6] = [1, 2, 3, 4, 5, 10];
+const MAXIMUM_FRAME_TICKS: usize = 50;
 
 impl Viewer {
     pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -55,6 +56,7 @@ impl Viewer {
                     })
                     .child(self.render_layer_list(cx))
                     .child(self.render_layer_settings(cx))
+                    .children(self.render_time_settings(cx))
                     .child(self.render_view_settings(cx)),
             )
     }
@@ -297,12 +299,76 @@ impl Viewer {
             )
     }
 
+    /// Curve of the selected layer and the frame that all layers show if time series
+    fn render_time_settings(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let slider = self.frame_slider.as_ref()?;
+        let muted = cx.theme().muted_foreground;
+        let playing = self.playback_task.is_some();
+        let viewer = cx.entity().downgrade();
+        let curve = self
+            .selected_layer()
+            .and_then(|index| self.render_time_curve(index, cx));
+        let playback = h_flex()
+            .gap_1()
+            .child(
+                Button::new("play")
+                    .xsmall()
+                    .icon(if playing {
+                        ApplicationUiIcon::Pause
+                    } else {
+                        ApplicationUiIcon::Play
+                    })
+                    .label(if playing { "Pause" } else { "Play" })
+                    .selected(playing)
+                    .tooltip_with_action(
+                        "Play the frames",
+                        &TogglePlayback,
+                        Some(shortcuts::VIEWER_CONTEXT),
+                    )
+                    .on_click(cx.listener(|viewer, _, window, cx| {
+                        viewer.toggle_playback(&TogglePlayback, window, cx);
+                    })),
+            )
+            .child(
+                Button::new("frame-rate")
+                    .ghost()
+                    .xsmall()
+                    .label(format!("{} fps", self.playback_frames_per_second))
+                    .tooltip("Frames per second")
+                    .dropdown_menu(move |menu, _, _| {
+                        let choices =
+                            PLAYBACK_FRAME_RATES.map(|rate| (format!("{rate} fps"), rate));
+                        ui::add_choice_items(menu, &viewer, choices, |viewer, rate, window, cx| {
+                            viewer.set_frames_per_second(rate, window, cx);
+                        })
+                    }),
+            )
+            .child(div().flex_1())
+            .child(div().text_xs().child(format!(
+                "Frame {} of {}",
+                self.frame + 1,
+                slider.last_frame + 1
+            )));
+        Some(
+            ui::panel("Time", cx)
+                .children(curve)
+                .child(
+                    v_flex()
+                        .child(Slider::new(&slider.state))
+                        .when(slider.last_frame < MAXIMUM_FRAME_TICKS, |frames| {
+                            frames.child(frame_ticks(slider.last_frame, muted))
+                        }),
+                )
+                .child(playback),
+        )
+    }
+
     /// Settings shared by all layers. Empty unless there is something to set
     fn render_view_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let show_synchronization_modes = !self.layout.is_overlaid() && self.cursor_synchronization;
         let lightbox = matches!(self.layout, Layout::Lightbox(_));
-        if !show_synchronization_modes && self.frame_slider.is_none() && !lightbox {
+        if !show_synchronization_modes && !lightbox {
             return div();
         }
         let lightbox_settings = lightbox.then(|| self.render_lightbox_settings(cx));
@@ -317,73 +383,9 @@ impl Viewer {
                     cx.notify();
                 }))
         };
-        ui::panel("View", cx)
-            .children(lightbox_settings)
-            .when_some(self.frame_slider.as_ref(), |settings, slider| {
-                settings.child(
-                    ui::setting_row("Frame", muted)
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .gap_0p5()
-                                .child(frame_number_label(self.frame, slider.last_frame, cx))
-                                .child(Slider::new(&slider.state))
-                                .child(frame_ticks(slider.last_frame, muted)),
-                        )
-                        .child(
-                            div()
-                                .w(px(48.0))
-                                .text_xs()
-                                .child(format!("of {}", slider.last_frame + 1)),
-                        ),
-                )
-            })
-            .when(self.frame_slider.is_some(), |settings| {
-                let playing = self.playback_task.is_some();
-                let viewer = cx.entity().downgrade();
-                settings.child(
-                    ui::setting_row("Movie", muted)
-                        .child(
-                            Button::new("play")
-                                .xsmall()
-                                .icon(if playing {
-                                    ApplicationUiIcon::Pause
-                                } else {
-                                    ApplicationUiIcon::Play
-                                })
-                                .label(if playing { "Pause" } else { "Play" })
-                                .selected(playing)
-                                .tooltip_with_action(
-                                    "Play the frames",
-                                    &TogglePlayback,
-                                    Some(shortcuts::VIEWER_CONTEXT),
-                                )
-                                .on_click(cx.listener(|viewer, _, window, cx| {
-                                    viewer.toggle_playback(&TogglePlayback, window, cx);
-                                })),
-                        )
-                        .child(
-                            Button::new("frame-rate")
-                                .ghost()
-                                .xsmall()
-                                .label(format!("{} fps", self.playback_frames_per_second))
-                                .tooltip("Frames per second")
-                                .dropdown_menu(move |menu, _, _| {
-                                    let choices = PLAYBACK_FRAME_RATES
-                                        .map(|rate| (format!("{rate} fps"), rate));
-                                    ui::add_choice_items(
-                                        menu,
-                                        &viewer,
-                                        choices,
-                                        |viewer, rate, window, cx| {
-                                            viewer.set_frames_per_second(rate, window, cx);
-                                        },
-                                    )
-                                }),
-                        ),
-                )
-            })
-            .when(show_synchronization_modes, |settings| {
+        ui::panel("View", cx).children(lightbox_settings).when(
+            show_synchronization_modes,
+            |settings| {
                 settings.child(
                     ui::setting_row("Sync", muted)
                         .child(mode_button(
@@ -397,30 +399,9 @@ impl Viewer {
                             SynchronizationMode::Normalized,
                         )),
                 )
-            })
+            },
+        )
     }
-}
-
-/// The shown frames number above the slider's thumb
-fn frame_number_label(frame: usize, last_frame: usize, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    div().relative().w_full().h(px(16.0)).child(
-        h_flex()
-            .absolute()
-            .top_0()
-            .w_0()
-            .left(relative(frame as f32 / last_frame as f32))
-            .justify_center()
-            .child(
-                div()
-                    .px_1()
-                    .rounded(theme.radius)
-                    .bg(theme.accent)
-                    .text_color(theme.accent_foreground)
-                    .text_xs()
-                    .child((frame + 1).to_string()),
-            ),
-    )
 }
 
 fn frame_ticks(last_frame: usize, color: Hsla) -> impl IntoElement {

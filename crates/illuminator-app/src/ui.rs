@@ -74,6 +74,9 @@ pub fn panel(title: impl Into<SharedString>, cx: &App) -> Div {
         div()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis_start()
             .child(title.into()),
     )
 }

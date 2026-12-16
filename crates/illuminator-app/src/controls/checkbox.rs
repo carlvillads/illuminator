@@ -15,7 +15,6 @@ pub struct Checkbox {
     id: ElementId,
     label: Option<SharedString>,
     checked: bool,
-    disabled: bool,
     toggle_handler: Option<ToggleHandler>,
 }
 
@@ -25,7 +24,6 @@ impl Checkbox {
             id: id.into(),
             label: None,
             checked: false,
-            disabled: false,
             toggle_handler: None,
         }
     }
@@ -37,11 +35,6 @@ impl Checkbox {
 
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
-        self
-    }
-
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
         self
     }
 
@@ -85,13 +78,11 @@ impl RenderOnce for Checkbox {
             .id(self.id)
             .role(Role::CheckBox)
             .gap_1p5()
-            .text_sm()
+            .text_xs()
             .child(indicator)
             .children(self.label)
-            .when(self.disabled, |row| row.opacity(0.5))
-            .when_some(
-                self.toggle_handler.filter(|_| !self.disabled),
-                |row, handler| row.on_click(move |_, window, cx| handler(&!checked, window, cx)),
-            )
+            .when_some(self.toggle_handler, |row, handler| {
+                row.on_click(move |_, window, cx| handler(&!checked, window, cx))
+            })
     }
 }

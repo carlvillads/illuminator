@@ -40,7 +40,6 @@ macro_rules! application_ui_icons {
 }
 
 application_ui_icons! {
-    FitWindow => "window--auto.svg",
     Close => "close.svg",
     Compare => "hanging-protocol.svg",
     CornerText => "dicom--overlay.svg",
@@ -57,7 +56,6 @@ application_ui_icons! {
     SingleView => "array-users.svg",
     View => "view.svg",
     ViewOff => "view--off.svg",
-    WindowPreset => "window--preset.svg",
     Reload => "renew--alt.svg",
     Mip => "shape--exclude.svg",
     Camera => "camera.svg",

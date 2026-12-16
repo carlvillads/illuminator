@@ -2,6 +2,7 @@
 
 use gpui::{AppContext, Bounds, Context, DismissEvent, EventEmitter, Pixels, Point, Window, px};
 use illuminator_core::display::VolumeDisplay;
+use illuminator_core::histogram::Histogram;
 use illuminator_core::suv::SuvInputs;
 use std::cmp::Ordering;
 
@@ -149,7 +150,7 @@ impl Viewer {
         let Some(layer) = self.layer_by_id(drag.load_id) else {
             return;
         };
-        let Some(histogram) = layer.shown_histogram() else {
+        let Some(histogram) = layer.shown_histogram().map(Histogram::zoomed) else {
             return;
         };
         if bounds.size.width <= px(0.0) {

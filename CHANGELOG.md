@@ -20,6 +20,8 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Volumes now open with a window that ignores the 0.1%th percentile of voxels on both ends of the spectrum.
 - Calculating the starting window of a loaded volume now uses the middle frame if the first one is empty.
 - Auto contrast (<kbd>A</kbd>) now follows the same window calculation as above.
+- The sidebar histogram leaves out extreme voxels when they would squeeze the rest together.
+- Reorganized the sidebar.
 
 ### Added
 

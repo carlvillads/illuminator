@@ -10,6 +10,7 @@ use gpui::{
 use illuminator_core::colormap::Colormap;
 use illuminator_core::display::VolumeDisplay;
 use illuminator_core::histogram::Histogram;
+use illuminator_core::metadata::strip_extension;
 use illuminator_core::slicer::Coloring;
 use std::rc::Rc;
 
@@ -20,7 +21,7 @@ use crate::controls::{
 };
 use crate::settings::Settings;
 use crate::shortcuts::{
-    self, FitWindow, NextColormap, ShowHistogramWindow, ShowTimeSeriesWindow, window_preset_keys,
+    self, FitWindow, ShowHistogramWindow, ShowTimeSeriesWindow, window_preset_keys,
 };
 use crate::theme::ActiveTheme;
 use crate::ui::{
@@ -74,7 +75,7 @@ impl Viewer {
             .child(mode_button("mode-intensity", "Intensity", false))
             .child(mode_button("mode-labels", "Labels", true));
 
-        ui::panel(format!("Layer {}", index + 1), cx)
+        ui::panel(strip_extension(&display.name()).to_string(), cx)
             .child(modes)
             .when(
                 overlaid && lowest_visible_layer != Some(index),
@@ -96,7 +97,6 @@ impl Viewer {
             } else {
                 self.render_intensity_settings(index, cx)
             })
-            .children(self.render_time_curve(index, cx))
             .when(display.has_anatomical_transform(), |settings| {
                 settings.child(display_checkbox(
                     index,
@@ -153,6 +153,7 @@ impl Viewer {
                     .child(
                         div()
                             .flex_1()
+                            .text_xs()
                             .child(format!("{} labels", display.label_count())),
                     )
                     .child(
@@ -190,9 +191,8 @@ impl Viewer {
                     .child(self.window_presets_button(index, cx))
                     .child(
                         Button::new(id("auto"))
-                            .ghost()
                             .xsmall()
-                            .icon(ApplicationUiIcon::FitWindow)
+                            .label("Fit")
                             .tooltip_with_action(
                                 "Fit to the current frame",
                                 &FitWindow,
@@ -235,40 +235,7 @@ impl Viewer {
                         cx.notify();
                     })),
             )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Checkbox::new(id("suv"))
-                            .label(
-                                layer
-                                    .suv
-                                    .map_or("SUV", |suv| suv.inputs.normalization.suv_name()),
-                            )
-                            .checked(display.scale() != 1.0)
-                            .disabled(layer.suv.is_none())
-                            .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
-                                viewer.set_suv_enabled(index, *checked, cx);
-                            })),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(layer.suv.map_or("no sidecar", |suv| suv.source)),
-                    )
-                    .child(
-                        Button::new(id("suv-edit"))
-                            .ghost()
-                            .xsmall()
-                            .label("Edit\u{2026}")
-                            .tooltip("Edit SUV calculation")
-                            .on_click(cx.listener(move |viewer, _, window, cx| {
-                                viewer.open_suv_form(index, window, cx);
-                            })),
-                    ),
-            )
+            .child(self.render_suv(index, cx))
             .when(display.range().is_none(), |settings| {
                 settings.child(
                     div()
@@ -277,6 +244,33 @@ impl Viewer {
                         .child("No finite values in this frame"),
                 )
             })
+    }
+
+    /// Switches the layer to SUV once the numbers for it are known
+    fn render_suv(&self, index: usize, cx: &mut Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let layer = &self.layers[index];
+        let edit = Button::new(("suv-edit", index))
+            .xsmall()
+            .tooltip("Edit SUV calculation")
+            .on_click(cx.listener(move |viewer, _, window, cx| {
+                viewer.open_suv_form(index, window, cx);
+            }));
+        let Some(suv) = layer.suv else {
+            return ui::setting_row("SUV", muted).child(edit.label("Set up\u{2026}"));
+        };
+        h_flex()
+            .gap_2()
+            .child(
+                Checkbox::new(("suv", index))
+                    .label(suv.inputs.normalization.suv_name())
+                    .checked(layer.display.scale() != 1.0)
+                    .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
+                        viewer.set_suv_enabled(index, *checked, cx);
+                    })),
+            )
+            .child(div().flex_1().text_xs().text_color(muted).child(suv.source))
+            .child(edit.ghost().label("Edit\u{2026}"))
     }
 
     /// Shows the selected layers window limits in text fields.
@@ -354,54 +348,32 @@ impl Viewer {
         let muted = cx.theme().muted_foreground;
         let current = self.layers[index].display.colormap;
         let viewer = cx.entity().downgrade();
-        ui::setting_row("Colormap", muted).child(
-            h_flex()
-                .flex_1()
-                .gap_1()
-                .child(
-                    Button::new(("colormap-next", index))
-                        .outline()
-                        .xsmall()
-                        .flex_1()
-                        .child(colormap_preview(current).flex_1())
-                        .tooltip_with_action(
-                            "Next colormap",
-                            &NextColormap,
-                            Some(shortcuts::VIEWER_CONTEXT),
-                        )
-                        .on_click(cx.listener(move |viewer, _, _, cx| {
-                            let display = &mut viewer.layers[index].display;
-                            display.colormap = display.colormap.next();
+        let button = Button::new(("colormap", index))
+            .xsmall()
+            .w_full()
+            .child(colormap_preview(current))
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for colormap in Colormap::ALL {
+                    let viewer = viewer.clone();
+                    let item = PopupMenuItem::element(move |_, _| {
+                        colormap_preview(colormap)
+                            .id(colormap.id())
+                            .flex_1()
+                            .tooltip(Tooltip::text(colormap.description()))
+                    })
+                    .checked(colormap == current)
+                    .on_click(move |_, _, cx| {
+                        let _ = viewer.update(cx, |viewer, cx| {
+                            viewer.layers[index].display.colormap = colormap;
                             cx.notify();
-                        })),
-                )
-                .child(
-                    Button::new(("colormap-menu", index))
-                        .outline()
-                        .xsmall()
-                        .dropdown_caret(true)
-                        .dropdown_menu(move |mut menu, _, _| {
-                            for colormap in Colormap::ALL {
-                                let viewer = viewer.clone();
-                                let item = PopupMenuItem::element(move |_, _| {
-                                    colormap_preview(colormap)
-                                        .id(colormap.id())
-                                        .flex_1()
-                                        .tooltip(Tooltip::text(colormap.description()))
-                                })
-                                .checked(colormap == current)
-                                .on_click(move |_, _, cx| {
-                                    let _ = viewer.update(cx, |viewer, cx| {
-                                        viewer.layers[index].display.colormap = colormap;
-                                        cx.notify();
-                                    });
-                                });
-                                menu = menu.item(item);
-                            }
-                            menu
-                        }),
-                ),
-        )
+                        });
+                    });
+                    menu = menu.item(item);
+                }
+                menu
+            });
+        ui::setting_row("Colormap", muted).child(div().flex_1().child(button))
     }
 
     fn render_histogram(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement {
@@ -436,7 +408,7 @@ impl Viewer {
         } else {
             "Counting values\u{2026}".into()
         };
-        let Some(histogram) = layer.shown_histogram() else {
+        let Some(full) = layer.shown_histogram() else {
             let message = if layer.histogram.key == Some(layer.histogram_key()) {
                 match &layer.histogram.error {
                     Some(error) => format!("Cannot count values: {error}").into(),
@@ -462,6 +434,7 @@ impl Viewer {
                 .child(histogram_range_labels("0", "0", muted).invisible()); // holds the height while counting
         };
 
+        let histogram = full.zoomed();
         let stale = layer.current_histogram().is_none();
         let opacity = if stale { STALE_OPACITY } else { 1.0 };
         let span = histogram.maximum - histogram.minimum;
@@ -473,8 +446,9 @@ impl Viewer {
             }
         };
         let (low, high) = layer.display.window_limits();
-        let counts = bar_counts(&histogram.counts);
-        let bar_width = span / counts.len() as f64;
+        let bins_per_bar = histogram.counts.len().div_ceil(HISTOGRAM_BARS);
+        let counts = bar_counts(&histogram.counts, bins_per_bar);
+        let bar_width = bins_per_bar as f64 * histogram.bin_width();
         let peak = counts.iter().copied().max().unwrap_or(0).max(1);
         let bars = counts
             .iter()
@@ -494,7 +468,8 @@ impl Viewer {
                 }
             })
             .collect();
-        let bars = column_canvas(bars, counts.len());
+        let bar_count = histogram.counts.len() as f32 / bins_per_bar as f32;
+        let bars = column_canvas(bars, bar_count);
         let window_edge_handle = |window_edge_handle: WindowEdge, value: f64| {
             let id = match window_edge_handle {
                 WindowEdge::Low => "window-low",
@@ -556,15 +531,23 @@ impl Viewer {
                     .child(window_edge_handle(WindowEdge::Low, low))
                     .child(window_edge_handle(WindowEdge::High, high)),
             )
-            .child(transfer_strip(histogram, layer.display.coloring(), opacity))
+            .child(transfer_strip(
+                &histogram,
+                layer.display.coloring(),
+                opacity,
+            ))
             .child(histogram_range_labels(
-                format_value(histogram.minimum),
-                format_value(histogram.maximum),
+                histogram_limit(histogram.minimum, full.minimum, "min"),
+                histogram_limit(histogram.maximum, full.maximum, "max"),
                 muted.opacity(opacity),
             ))
     }
 
-    fn render_time_curve(&self, index: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_time_curve(
+        &self,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let layer = &self.layers[index];
         let frames = layer.display.volume().metadata().timepoints();
         if frames < 2 {
@@ -693,10 +676,9 @@ impl Viewer {
         let viewer = cx.entity().downgrade();
         let load_id = self.layers[index].load_id;
         Button::new(("presets", index))
-            .ghost()
             .xsmall()
-            .icon(ApplicationUiIcon::WindowPreset)
-            .tooltip("Window presets")
+            .label("Presets")
+            .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, cx| {
                 let custom: Vec<_> = cx
                     .global::<Settings>()
@@ -819,18 +801,17 @@ fn transfer_strip(histogram: &Histogram, coloring: Coloring, opacity: f32) -> Ca
             }
         }
     }
-    column_canvas(blocks, BLOCKS)
+    column_canvas(blocks, BLOCKS as f32)
         .w_full()
         .h(px(TRANSFER_STRIP_HEIGHT))
 }
 
-fn column_canvas(columns: Vec<SidebarColumn>, column_count: usize) -> Canvas<()> {
+fn column_canvas(columns: Vec<SidebarColumn>, column_count: f32) -> Canvas<()> {
     canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window: &mut Window, _: &mut App| {
-            let edge = |index: usize| {
-                bounds.left() + bounds.size.width * (index as f32 / column_count as f32)
-            };
+            let edge =
+                |index: usize| bounds.left() + bounds.size.width * (index as f32 / column_count);
             for column in &columns {
                 let top = bounds.bottom() - bounds.size.height * column.height;
                 let area = Bounds::from_corners(
@@ -852,8 +833,17 @@ fn colormap_preview(colormap: Colormap) -> Div {
         .child(colormap.name())
 }
 
-fn bar_counts(bins: &[u64]) -> Vec<u64> {
-    bins.chunks(bins.len().div_ceil(HISTOGRAM_BARS))
+/// `shown` with the limit of all values if the histogram does not reach it
+fn histogram_limit(shown: f64, full: f64, name: &str) -> String {
+    if shown == full {
+        format_value(shown)
+    } else {
+        format!("{} ({name} {})", format_value(shown), format_value(full))
+    }
+}
+
+fn bar_counts(bins: &[u64], bins_per_bar: usize) -> Vec<u64> {
+    bins.chunks(bins_per_bar)
         .map(|bins| bins.iter().sum())
         .collect()
 }
@@ -887,9 +877,9 @@ mod tests {
         bins[3] = 1;
         bins[4] = 2;
         bins[7] = 3;
-        let bars = bar_counts(&bins);
+        let bars = bar_counts(&bins, 4);
         assert_eq!(bars.len(), HISTOGRAM_BARS);
         assert_eq!(bars[..3], [1, 5, 0]);
-        assert_eq!(bar_counts(&[4, 5]), [4, 5]);
+        assert_eq!(bar_counts(&[4, 5, 6], 2), [9, 6]);
     }
 }

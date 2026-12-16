@@ -3,6 +3,7 @@
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::fmt::Write;
+use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::error::{Error, Result};
@@ -156,19 +157,37 @@ impl Histogram {
     /// Range without the top and bottom 0.1% of the values, and rounded out to whole bins.
     /// Will return the full range if the operation will leave only one bin.
     pub(crate) fn range_zero_one_percent(&self) -> ValueRange {
-        let out_of_wanted_range = self.total() / 1000;
-        let below = bins_within(self.counts.iter(), out_of_wanted_range);
-        let above = bins_within(self.counts.iter().rev(), out_of_wanted_range);
-
-        if below + above + 1 == self.counts.len() {
-            return ValueRange {
-                minimum: self.minimum,
-                maximum: self.maximum,
-            };
-        }
+        let typical = self.cropped(self.typical_bins());
         ValueRange {
-            minimum: self.minimum + below as f64 * self.bin_width(),
+            minimum: typical.minimum,
+            maximum: typical.maximum,
+        }
+    }
+
+    pub fn zoomed(&self) -> Self {
+        let typical = self.typical_bins();
+        let start = typical.start.saturating_sub(typical.len());
+        let end = (typical.end + typical.len()).min(self.counts.len());
+        self.cropped(start..end)
+    }
+
+    fn typical_bins(&self) -> Range<usize> {
+        let extreme = self.total() / 1000;
+        let start = bins_within(self.counts.iter(), extreme);
+        let end = self.counts.len() - bins_within(self.counts.iter().rev(), extreme);
+        if end - start == 1 {
+            0..self.counts.len()
+        } else {
+            start..end
+        }
+    }
+
+    fn cropped(&self, bins: Range<usize>) -> Self {
+        let above = self.counts.len() - bins.end;
+        Self {
+            minimum: self.minimum + bins.start as f64 * self.bin_width(),
             maximum: self.maximum - above as f64 * self.bin_width(),
+            counts: self.counts[bins].to_vec(),
         }
     }
 }
@@ -1002,5 +1021,28 @@ mod tests {
             5,pet.nii,0,0.15,1,0.5,0.5\n\
             5,pet.nii,0.15,0.3,1,0.5,1\n";
         assert_eq!(csv, expected);
+    }
+
+    #[test]
+    fn zooms_in_only_when_extreme_values_leave_little_room() {
+        let mut counts = vec![0; 100];
+        counts[10..15].fill(1000);
+        counts[99] = 1;
+        let histogram = |counts| Histogram {
+            minimum: 0.0,
+            maximum: 1000.0,
+            counts,
+        };
+        let zoomed = histogram(counts).zoomed();
+        assert_eq!((zoomed.minimum, zoomed.maximum), (50.0, 200.0));
+        assert_eq!(zoomed.counts.len(), 15);
+        assert_eq!(zoomed.counts[5..10], [1000; 5]);
+
+        let even = histogram(vec![5; 100]);
+        assert_eq!(even.zoomed(), even);
+        let mut mask = vec![0; 100];
+        (mask[0], mask[99]) = (100_000, 1);
+        let mask = histogram(mask);
+        assert_eq!(mask.zoomed(), mask);
     }
 }
