@@ -16,6 +16,9 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Dark open and save dialogs, alerts and About panel (macOS) and dark title bars (Windows).
 - Changed the screenshot, settings, and help buttons in the toolbar to icons instead of text.
 - Opening two or more volumes at once now starts illuminator in compare layout.
+- Volumes now open with a window that ignores the 0.1%th percentile of voxels on both ends of the spectrum.
+- Calculating the starting window of a loaded volume now uses the middle frame if the first one is empty.
+- Auto contrast (<kbd>A</kbd>) now follows the same window calculation as above.
 
 ### Added
 
@@ -34,6 +37,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 ### Fixed
 
 - Keyboard shortcuts no longer run off the bottom of the help window.
+- The "1 to 99 %" and "5 to 95 %" window presets are no longer far too wide on volumes with some few extreme voxel intensities.
 
 ### Removed
 
