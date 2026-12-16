@@ -703,6 +703,27 @@ impl Viewer {
         }
     }
 
+    /// Links all layers in world coordinates, at the position of the selected one
+    fn synchronize_all_layers(&mut self, cx: &mut Context<Self>) {
+        let Some(selected) = self.selected_layer() else {
+            return;
+        };
+        for (index, layer) in self.layers.iter_mut().enumerate() {
+            if let Err(error) = layer.display.link_to_world() {
+                eprintln!("Illuminator layer {}: {error}", index + 1);
+            }
+        }
+        self.cursor_synchronization = true;
+        self.sync_mode = SynchronizationMode::World;
+
+        if self.layers[selected].display.world_linked() {
+            self.synchronize_cursors_from(selected);
+        } else {
+            self.synchronize_cursors_from_first();
+        }
+        cx.notify();
+    }
+
     fn synchronize_cursors_from_first(&mut self) {
         if self.layout.is_overlaid() {
             if !self.layers.is_empty() {

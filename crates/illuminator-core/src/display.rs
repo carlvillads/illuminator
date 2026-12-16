@@ -233,6 +233,11 @@ impl VolumeDisplay {
         })
     }
 
+    pub fn link_to_world(&mut self) -> Result<()> {
+        self.world_link_enabled = true;
+        self.set_native(false)
+    }
+
     pub fn set_assume_millimeters(&mut self, assume_mm: bool) -> Result<()> {
         self.set_options(GeometryOptions {
             assume_millimeters: assume_mm,
@@ -815,5 +820,17 @@ mod tests {
             display.orientation_labels(ViewPlane::Sagittal, true).left,
             "P"
         );
+    }
+
+    #[test]
+    fn linking_to_world_undoes_native_axes_and_keeps_the_cursor() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut display = display(&directory, &Fixture::default());
+        let cursor = display.cursor();
+        display.world_link_enabled = false;
+        display.set_native(true).unwrap();
+        display.link_to_world().unwrap();
+        assert!(display.world_linked());
+        assert_eq!(display.cursor(), cursor);
     }
 }

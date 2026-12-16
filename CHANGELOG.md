@@ -35,6 +35,8 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Loading progress on the Dock icon (macOS) and the taskbar button (Windows) for loads that take longer than a second.
 - "Show in Finder/Explorer/File Manager" button on each layer.
 - Nearest-neighbor interpolation setting.
+- "Sync all" button that puts all layers in world coordinates at the selected layer's position.
+- Icon on layers that are not shown in world coordinates.
 
 ### Fixed
 

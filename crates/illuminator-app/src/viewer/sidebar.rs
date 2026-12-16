@@ -109,14 +109,28 @@ impl Viewer {
                 )
             })
             .children((0..self.layers.len()).map(|index| self.render_layer_row(index, cx)));
-        let open = h_flex().child(
-            Button::new("layers-open")
-                .xsmall()
-                .icon(ApplicationUiIcon::FolderOpen)
-                .label("Open\u{2026}")
-                .on_click(cx.listener(|viewer, _, window, cx| viewer.open_files(window, cx))),
-        );
-        ui::panel("Layers", cx).child(rows).child(open)
+        let buttons = h_flex()
+            .gap_1()
+            .child(
+                Button::new("layers-open")
+                    .xsmall()
+                    .icon(ApplicationUiIcon::FolderOpen)
+                    .label("Open\u{2026}")
+                    .on_click(cx.listener(|viewer, _, window, cx| viewer.open_files(window, cx))),
+            )
+            .when(self.layers.len() > 1, |buttons| {
+                buttons.child(
+                    Button::new("layers-sync")
+                        .xsmall()
+                        .icon(ApplicationUiIcon::SyncronizeAll)
+                        .label("Sync all")
+                        .tooltip("Move all layers to the position of the selected one")
+                        .on_click(
+                            cx.listener(|viewer, _, _, cx| viewer.synchronize_all_layers(cx)),
+                        ),
+                )
+            });
+        ui::panel("Layers", cx).child(rows).child(buttons)
     }
 
     /// A layers row in the layer list.
@@ -196,6 +210,21 @@ impl Viewer {
                 display.label_mode(),
                 3,
             )))
+            .when(!display.geometry().anatomical, |row| {
+                let can_switch = display.has_anatomical_transform();
+                row.child(
+                    Button::new(("layer-voxel-axes", index))
+                        .ghost()
+                        .xsmall()
+                        .text_color(icon_color)
+                        .icon(ApplicationUiIcon::VoxelAxes)
+                        .disabled(!can_switch)
+                        .tooltip("On voxel axes")
+                        .on_click(cx.listener(move |viewer, _, _, cx| {
+                            viewer.modify_display(index, |display| display.set_native(false), cx);
+                        })),
+                )
+            })
             .child(
                 div()
                     .truncate_start()

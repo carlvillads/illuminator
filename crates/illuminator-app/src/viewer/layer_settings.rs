@@ -138,6 +138,9 @@ impl Viewer {
                         .child("Shown on voxel axes. Overlay position may be wrong"),
                 )
             })
+            .when(!display.label_mode(), |settings| {
+                settings.child(self.render_suv(index, cx))
+            })
             .into_any_element()
     }
 
@@ -235,7 +238,6 @@ impl Viewer {
                         cx.notify();
                     })),
             )
-            .child(self.render_suv(index, cx))
             .when(display.range().is_none(), |settings| {
                 settings.child(
                     div()
