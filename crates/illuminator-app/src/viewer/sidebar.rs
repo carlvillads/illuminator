@@ -6,11 +6,12 @@ use gpui::{
     Render, SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
 };
 use illuminator_core::display::VolumeDisplay;
+use illuminator_core::metadata::strip_extension;
 use std::path::Path;
 
 use crate::assets::ApplicationUiIcon;
 use crate::controls::{Button, HoverCard, Slider, h_flex, progress_bar, v_flex};
-use crate::shortcuts::{self, CloseLayer, ReloadLayer, TogglePlayback};
+use crate::shortcuts::{self, CloseLayer, ReloadLayer, ToggleLayerVisibility, TogglePlayback};
 use crate::theme::ActiveTheme;
 use crate::ui::{self, StyleExtensions, colormap_strip, format_value};
 
@@ -49,7 +50,9 @@ impl Viewer {
                     .rounded(radius)
                     .bg(panel)
                     .text_sm()
-                    .child(self.render_load_list(cx))
+                    .when(!self.loader.statuses().is_empty(), |sidebar| {
+                        sidebar.child(self.render_load_list(cx))
+                    })
                     .child(self.render_layer_list(cx))
                     .child(self.render_layer_settings(cx))
                     .child(self.render_view_settings(cx)),
@@ -104,40 +107,14 @@ impl Viewer {
                 )
             })
             .children((0..self.layers.len()).map(|index| self.render_layer_row(index, cx)));
-        let commands = h_flex()
-            .gap_1()
-            .child(
-                Button::new("layers-open")
-                    .xsmall()
-                    .icon(ApplicationUiIcon::FolderOpen)
-                    .label("Open\u{2026}")
-                    .on_click(cx.listener(|viewer, _, window, cx| viewer.open_files(window, cx))),
-            )
-            .child(
-                Button::new("layers-reload")
-                    .xsmall()
-                    .icon(ApplicationUiIcon::Reload)
-                    .label("Reload")
-                    .disabled(self.layers.is_empty())
-                    .on_click(cx.listener(|viewer, _, _, _| {
-                        if let Some(index) = viewer.selected_layer() {
-                            viewer.reload_layer(index);
-                        }
-                    })),
-            )
-            .child(
-                Button::new("layers-close")
-                    .xsmall()
-                    .icon(ApplicationUiIcon::Close)
-                    .label("Close")
-                    .disabled(self.layers.is_empty())
-                    .on_click(cx.listener(|viewer, _, _, cx| {
-                        if let Some(index) = viewer.selected_layer() {
-                            viewer.close_layer(index, cx);
-                        }
-                    })),
-            );
-        ui::panel("Layers", cx).child(rows).child(commands)
+        let open = h_flex().child(
+            Button::new("layers-open")
+                .xsmall()
+                .icon(ApplicationUiIcon::FolderOpen)
+                .label("Open\u{2026}")
+                .on_click(cx.listener(|viewer, _, window, cx| viewer.open_files(window, cx))),
+        );
+        ui::panel("Layers", cx).child(rows).child(open)
     }
 
     /// A layers row in the layer list.
@@ -147,7 +124,7 @@ impl Viewer {
         let (active, active_text, hover, info) = (
             theme.accent,
             theme.accent_foreground,
-            theme.list_hover,
+            theme.button,
             theme.info,
         );
         let icon_color = if selected {
@@ -171,6 +148,7 @@ impl Viewer {
         let row = h_flex()
             .id(("layer-row", index))
             .group("layer-row")
+            .relative()
             .gap_1()
             .h(px(24.0))
             .px_1()
@@ -197,6 +175,7 @@ impl Viewer {
                     } else {
                         ApplicationUiIcon::ViewOff
                     })
+                    .tooltip_with_action("Show or hide", &ToggleLayerVisibility, context)
                     .on_click(cx.listener(move |viewer, _, _, cx| {
                         let layer = &mut viewer.layers[index];
                         layer.visible = !layer.visible;
@@ -219,12 +198,17 @@ impl Viewer {
                 div()
                     .truncate_start()
                     .when(!layer.visible, |name| name.text_color(muted))
-                    .child(display.name()),
+                    .child(strip_extension(&display.name()).to_string()),
             )
             .child(
                 h_flex()
-                    .opacity(0.4)
-                    .group_hover("layer-row", |buttons| buttons.opacity(1.0))
+                    .absolute()
+                    .right_0()
+                    .h_full()
+                    .px_1()
+                    .bg(if selected { active } else { hover })
+                    .invisible()
+                    .group_hover("layer-row", |buttons| buttons.visible())
                     .child(
                         Button::new(("layer-reveal", index))
                             .ghost()

@@ -135,18 +135,7 @@ impl Viewer {
     }
 
     pub(super) fn fit_window(&mut self, index: usize, cx: &mut Context<Self>) {
-        let layer = &mut self.layers[index];
-        let current_histogram = layer
-            .current_histogram()
-            .filter(|histogram| histogram.maximum > histogram.minimum);
-        match current_histogram {
-            Some(histogram) => {
-                let (low, high) = (histogram.minimum, histogram.maximum);
-                layer.display.set_window_limits(low, high);
-                cx.notify();
-            }
-            None => self.modify_display(index, VolumeDisplay::fit_window_to_range, cx),
-        }
+        self.modify_display(index, VolumeDisplay::fit_window_to_range, cx);
     }
 
     /// Moves one window edge to the value under the mouse in the histogram

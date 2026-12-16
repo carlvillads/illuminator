@@ -34,6 +34,7 @@ use super::{
 };
 
 const HISTOGRAM_HEIGHT: f32 = 56.0;
+const HISTOGRAM_BARS: usize = 128;
 const TIME_CURVE_HEIGHT: f32 = 64.0;
 const TRANSFER_STRIP_HEIGHT: f32 = 6.0;
 /// Windows from the layer's histogram. Presets with fixed limits are in the settings
@@ -60,8 +61,21 @@ impl Viewer {
             && self.cursor_synchronization
             && self.sync_mode == SynchronizationMode::World
             && anatomical;
+        let mode_button = |id: &'static str, label: &'static str, label_mode: bool| {
+            Button::new((id, index))
+                .xsmall()
+                .label(label)
+                .selected(display.label_mode() == label_mode)
+                .on_click(cx.listener(move |viewer, _, _, cx| {
+                    viewer.modify_display(index, |display| display.set_label_mode(label_mode), cx);
+                }))
+        };
+        let modes = ui::setting_row("Show as", muted)
+            .child(mode_button("mode-intensity", "Intensity", false))
+            .child(mode_button("mode-labels", "Labels", true));
 
         ui::panel(format!("Layer {}", index + 1), cx)
+            .child(modes)
             .when(
                 overlaid && lowest_visible_layer != Some(index),
                 |settings| {
@@ -83,14 +97,6 @@ impl Viewer {
                 self.render_intensity_settings(index, cx)
             })
             .children(self.render_time_curve(index, cx))
-            .child(display_checkbox(
-                index,
-                "labels",
-                "Label map",
-                display.label_mode(),
-                VolumeDisplay::set_label_mode,
-                cx,
-            ))
             .when(display.has_anatomical_transform(), |settings| {
                 settings.child(display_checkbox(
                     index,
@@ -467,17 +473,18 @@ impl Viewer {
             }
         };
         let (low, high) = layer.display.window_limits();
-        let peak = histogram.counts.iter().copied().max().unwrap_or(0).max(1);
-        let bars = histogram
-            .counts
+        let counts = bar_counts(&histogram.counts);
+        let bar_width = span / counts.len() as f64;
+        let peak = counts.iter().copied().max().unwrap_or(0).max(1);
+        let bars = counts
             .iter()
             .enumerate()
             .filter(|&(_, &count)| count > 0)
-            .map(|(bin, &count)| {
-                let center = histogram.minimum + (bin as f64 + 0.5) * histogram.bin_width();
+            .map(|(bar, &count)| {
+                let center = histogram.minimum + (bar as f64 + 0.5) * bar_width;
                 let inside = (low..=high).contains(&center);
                 SidebarColumn {
-                    index: bin,
+                    index: bar,
                     height: ((count as f64).ln_1p() / (peak as f64).ln_1p()) as f32,
                     color: if inside {
                         foreground.opacity(opacity)
@@ -487,7 +494,7 @@ impl Viewer {
                 }
             })
             .collect();
-        let bars = column_canvas(bars, histogram.counts.len());
+        let bars = column_canvas(bars, counts.len());
         let window_edge_handle = |window_edge_handle: WindowEdge, value: f64| {
             let id = match window_edge_handle {
                 WindowEdge::Low => "window-low",
@@ -845,6 +852,12 @@ fn colormap_preview(colormap: Colormap) -> Div {
         .child(colormap.name())
 }
 
+fn bar_counts(bins: &[u64]) -> Vec<u64> {
+    bins.chunks(bins.len().div_ceil(HISTOGRAM_BARS))
+        .map(|bins| bins.iter().sum())
+        .collect()
+}
+
 /// One column of the sidebar histogram or transfer strip
 struct SidebarColumn {
     /// Place among the columns from left to right
@@ -856,7 +869,7 @@ struct SidebarColumn {
 
 #[cfg(test)]
 mod tests {
-    use super::{HISTOGRAM_PRESETS, WindowPreset};
+    use super::{HISTOGRAM_BARS, HISTOGRAM_PRESETS, WindowPreset, bar_counts};
 
     #[test]
     fn histogram_presets_are_fractions_from_low_to_high() {
@@ -866,5 +879,17 @@ mod tests {
             };
             assert!((0.0..high).contains(&low) && high <= 1.0, "{name}");
         }
+    }
+
+    #[test]
+    fn fine_bins_are_merged_into_bars() {
+        let mut bins = vec![0; HISTOGRAM_BARS * 4];
+        bins[3] = 1;
+        bins[4] = 2;
+        bins[7] = 3;
+        let bars = bar_counts(&bins);
+        assert_eq!(bars.len(), HISTOGRAM_BARS);
+        assert_eq!(bars[..3], [1, 5, 0]);
+        assert_eq!(bar_counts(&[4, 5]), [4, 5]);
     }
 }

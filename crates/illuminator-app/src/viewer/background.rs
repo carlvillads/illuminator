@@ -11,7 +11,7 @@ use crate::settings::Settings;
 
 use super::{ImageKey, PanelImage, PanelSamples, TimeCurve, View, Viewer};
 
-const SIDEBAR_HISTOGRAM_BINS: usize = 128;
+const SIDEBAR_HISTOGRAM_BINS: usize = 128 * 64; // 8192
 
 impl Viewer {
     /// Starts a background render for each panel whose image is out of date since last draw

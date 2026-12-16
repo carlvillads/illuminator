@@ -10,7 +10,7 @@ use crate::geometry::{Point3D, VolumeGeometry};
 use crate::metadata::VolumeMetadata;
 use crate::progress::Progress;
 use crate::statistics::VolumeFrame;
-use crate::volume::Volume;
+use crate::volume::{ValueRange, Volume};
 use crate::voxel;
 
 const HISTOGRAM_MAXIMUM_BINS: usize = 10000;
@@ -152,6 +152,37 @@ impl Histogram {
         }
         self.maximum
     }
+
+    /// Range without the top and bottom 0.1% of the values, and rounded out to whole bins.
+    /// Will return the full range if the operation will leave only one bin.
+    pub(crate) fn range_zero_one_percent(&self) -> ValueRange {
+        let out_of_wanted_range = self.total() / 1000;
+        let below = bins_within(self.counts.iter(), out_of_wanted_range);
+        let above = bins_within(self.counts.iter().rev(), out_of_wanted_range);
+
+        if below + above + 1 == self.counts.len() {
+            return ValueRange {
+                minimum: self.minimum,
+                maximum: self.maximum,
+            };
+        }
+        ValueRange {
+            minimum: self.minimum + below as f64 * self.bin_width(),
+            maximum: self.maximum - above as f64 * self.bin_width(),
+        }
+    }
+}
+
+/// How many of the first bins hold at most `values` values together.
+fn bins_within<'a>(counts: impl Iterator<Item = &'a u64>, values: u64) -> usize {
+    let mut total = 0;
+
+    counts
+        .take_while(|&&count| {
+            total += count;
+            total <= values
+        })
+        .count()
 }
 
 pub fn to_csv<'a>(histograms: impl IntoIterator<Item = (usize, &'a str, &'a Histogram)>) -> String {

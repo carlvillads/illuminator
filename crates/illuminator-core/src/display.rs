@@ -6,7 +6,7 @@ use crate::colormap::Colormap;
 use crate::error::{Error, Result};
 use crate::geometry::{GeometryOptions, Point3D, SlicePlane, ViewPlane, VolumeGeometry};
 use crate::labels;
-use crate::loader::LoadedVolume;
+use crate::loader::{LoadedVolume, starting_range};
 use crate::metadata::{SpatialUnits, VolumeMetadata};
 use crate::progress::Progress;
 use crate::projection;
@@ -361,9 +361,7 @@ impl VolumeDisplay {
     }
 
     pub fn fit_window_to_range(&mut self) -> Result<()> {
-        let range = self
-            .volume
-            .frame_value_range(self.frame, &Progress::default())?;
+        let range = starting_range(&self.volume, self.frame, &Progress::default())?;
         let (low, high) = range.map_or((0.0, 1.0), |range| (range.minimum, range.maximum));
         self.window = IntensityWindow::from_limits(low, high)?;
         self.range = range;
@@ -784,6 +782,26 @@ mod tests {
         assert_eq!(display.window.width, display.window.minimum_width);
         display.fit_window_to_range().unwrap();
         assert_eq!((display.window.level, display.window.width), (23.5, 47.0));
+    }
+
+    #[test]
+    fn fitting_ignores_extreme_voxels_in_the_current_frame() {
+        let directory = tempfile::tempdir().unwrap();
+        let fixture = Fixture {
+            dimensions: vec![10, 10, 20, 2],
+            value: |i| match i {
+                0..2000 => (i % 1001) as f64,
+                2500 => 30000.0,
+                _ => (i % 100) as f64,
+            },
+            ..Fixture::default()
+        };
+        let mut display = display(&directory, &fixture);
+        display.set_frame(1).unwrap();
+        display.fit_window_to_range().unwrap();
+        let (low, high) = display.window_limits();
+        assert_eq!(low, 0.0);
+        assert!((99.0..=110.0).contains(&high), "{high}");
     }
 
     #[test]

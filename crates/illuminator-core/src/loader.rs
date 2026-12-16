@@ -8,6 +8,7 @@ use std::thread::JoinHandle;
 
 use crate::cache::VolumeCache;
 use crate::error::{Error, Result};
+use crate::histogram::Histogram;
 use crate::progress::Progress;
 use crate::volume::{ValueRange, Volume};
 
@@ -255,8 +256,26 @@ fn load_and_measure(
     progress: &Progress,
 ) -> Result<(Volume, Option<ValueRange>)> {
     let volume = Volume::load(path, cache, &progress.subrange(0.0, 0.8))?;
-    let range = volume.frame_value_range(0, &progress.subrange(0.8, 0.2))?;
+    let range = starting_range(&volume, 0, &progress.subrange(0.8, 0.2))?;
     Ok((volume, range))
+}
+
+/// Range of `frame` without its extreme values, or of the middle frame if `frame` has no contrast.
+/// Dynamic scans can/often contain empty frames at the start
+pub(crate) fn starting_range(
+    volume: &Volume,
+    frame: usize,
+    progress: &Progress,
+) -> Result<Option<ValueRange>> {
+    let measure = |frame| Histogram::of_frame(volume, frame, 10000, progress);
+    let mut histogram = measure(frame)?;
+    if histogram
+        .as_ref()
+        .is_none_or(|first| first.minimum == first.maximum)
+    {
+        histogram = measure(volume.metadata().timepoints() / 2)?.or(histogram);
+    }
+    Ok(histogram.map(|histogram| histogram.range_zero_one_percent()))
 }
 
 #[cfg(test)]
@@ -265,7 +284,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::test_fixtures::Fixture;
+    use crate::test_fixtures::{Fixture, write_and_load};
 
     fn wait_until_idle(loader: &VolumeLoader, changed: &mpsc::Receiver<()>) {
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -280,6 +299,21 @@ mod tests {
                 "loader did not finish"
             );
         }
+    }
+
+    // Starting range of 2000 voxels per frame as (minimum, maximum)
+    fn range_of(frames: u16, value: fn(usize) -> f64) -> (f64, f64) {
+        let directory = tempfile::tempdir().unwrap();
+        let fixture = Fixture {
+            dimensions: vec![10, 10, 20, frames],
+            value,
+            ..Fixture::default()
+        };
+        let volume = write_and_load(&directory, &fixture, "scan.nii");
+        let range = starting_range(&volume, 0, &Progress::default())
+            .unwrap()
+            .unwrap();
+        (range.minimum, range.maximum)
     }
 
     #[test]
@@ -333,5 +367,36 @@ mod tests {
             loader.enqueue(&good);
         }
         drop(loader);
+    }
+
+    #[test]
+    fn extreme_voxels_do_not_set_the_starting_range() {
+        let (low, high) = range_of(1, |i| match i {
+            500 => -30000.0,
+            501 => 30000.0,
+            _ => (i % 100) as f64,
+        });
+        assert!((-10.0..=0.0).contains(&low), "{low}");
+        assert!((99.0..=110.0).contains(&high), "{high}");
+    }
+
+    #[test]
+    fn a_few_bright_voxels_on_a_flat_background_stay_in_range() {
+        assert_eq!(range_of(1, |i| f64::from(i == 500) * 5.0), (0.0, 5.0));
+    }
+
+    #[test]
+    fn an_empty_first_frame_is_measured_in_the_middle_instead() {
+        let range = range_of(5, |i| match i / 2000 {
+            0 => 0.0,
+            2 => (i % 101) as f64,
+            _ => (i % 1001) as f64,
+        });
+        assert_eq!(range, (0.0, 100.0));
+    }
+
+    #[test]
+    fn a_constant_volume_has_a_starting_range() {
+        assert_eq!(range_of(3, |_| 3.0), (3.0, 3.0));
     }
 }
