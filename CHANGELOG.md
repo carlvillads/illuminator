@@ -12,6 +12,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Change framework from gpui-kit to gpui
 - Interface colors
 - Theme handling
+- Change interface font to "Source Sans 3" from "Inter".
 - Sample colormaps into 4096 colors instead of 1024.
 - Dark open and save dialogs, alerts and About panel (macOS) and dark title bars (Windows).
 - Changed the screenshot, settings, and help buttons in the toolbar to icons instead of text.
@@ -23,7 +24,6 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 ### Added
 
 - gpui 0.3.0
-- "Source Sans 3" font
 - CAAI PET rainbow colormap (`caai-rainbow`).
 - Settings window (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>,</kbd> or in toolbar).
 - Modifiable window presets (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>1</kbd> - <kbd>0</kbd> or in toolbar).
@@ -44,7 +44,6 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - gpui-kit
 - Light "platinum" theme
 - Theme switch (<kbd>T</kbd>)
-- "Inter" font
 
 ## [0.2.2] - 2026-11-17
 
