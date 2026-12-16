@@ -63,6 +63,8 @@ application_ui_icons! {
     Checkmark => "checkmark.svg",
     ChevronDown => "chevron--down.svg",
     Settings => "settings.svg",
+    SyncronizeAll => "registration.svg",
+    VoxelAxes => "chart--3D.svg",
 }
 
 const WINDOW_BUTTON_ICON_FILES: &[(&str, &[u8])] = &[
