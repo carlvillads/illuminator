@@ -11,6 +11,7 @@ use illuminator_core::slicer::Coloring;
 use std::sync::Arc;
 
 use crate::controls::v_flex;
+use crate::shortcuts::SECONDARY_MODIFIER;
 use crate::theme::{self, ActiveTheme};
 use crate::ui::{format_value, rgb_to_rgba};
 
@@ -112,7 +113,9 @@ impl Viewer {
                     .items_center()
                     .justify_center()
                     .text_color(muted)
-                    .child("Drop scans here or open from the sidebar"),
+                    .child(format!(
+                        "Drop scans here, or press {SECONDARY_MODIFIER}O to open"
+                    )),
             );
         }
 

@@ -39,6 +39,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - "Sync all" button that puts all layers in world coordinates at the selected layer's position.
 - Icon on layers that are not shown in world coordinates.
 - Label maps can be linked to a scan so scans can be compared side by side with their own label maps.
+- Sidebar toggle.
 
 ### Fixed
 

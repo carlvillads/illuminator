@@ -8,7 +8,7 @@ use crate::screenshot::{Rectangle, Screenshot, ScreenshotImage, ScreenshotLine};
 use crate::shortcuts::{CopyScreenshot, SaveScreenshot};
 use crate::theme;
 
-use super::{Viewer, view_area};
+use super::Viewer;
 
 impl Viewer {
     pub(super) fn copy_screenshot(
@@ -78,7 +78,7 @@ impl Viewer {
         }
         let scale = window.scale_factor();
         let to_device_pixels = |value: f32| (value * scale).round().max(0.0) as u32;
-        let area = view_area(window).size;
+        let area = self.view_area(window).size;
         let mut screenshot = Screenshot {
             width: to_device_pixels(area.width),
             height: to_device_pixels(area.height),

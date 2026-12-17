@@ -179,7 +179,7 @@ struct Layer {
     time_curve_pending: bool,
     suv: Option<SuvSettings>,
     load_id: u64,
-    scan: Option<u64>,  // The `load_id` of the scan to draw this layers labels on when side by side
+    scan: Option<u64>, // The `load_id` of the scan to draw this layers labels on when side by side
     visible: bool,
     opacity: f32,
     opacity_slider: Entity<SliderState>,
@@ -371,6 +371,7 @@ pub struct Viewer {
     radiological: bool,
     show_crosshair: bool,
     show_mip: bool,
+    show_sidebar: bool,
     frame: usize,
     frame_slider: Option<FrameSlider>,
     playback_task: Option<Task<()>>,
@@ -491,6 +492,7 @@ impl Viewer {
             radiological: true,
             show_crosshair: true,
             show_mip: command_line.mip,
+            show_sidebar: true,
             frame: 0,
             frame_slider: None,
             playback_task: None,
@@ -736,6 +738,25 @@ impl Viewer {
             self.synchronize_cursors_from(reference_layer);
         }
     }
+
+    /// Where the views are in the window.
+    fn view_area(&self, window: &Window) -> Bounds<f32> {
+        let viewport = window.viewport_size();
+        let frame = window_insets(window);
+        let top = frame.top + f32::from(title_bar_height(window)) + TOOLBAR_HEIGHT;
+        let sidebar = if self.show_sidebar {
+            SIDEBAR_WIDTH
+        } else {
+            0.0
+        };
+        Bounds {
+            origin: point(frame.left, top),
+            size: size(
+                (f32::from(viewport.width) - frame.left - frame.right - sidebar).max(0.0),
+                (f32::from(viewport.height) - top - STATUS_BAR_HEIGHT - frame.bottom).max(0.0),
+            ),
+        }
+    }
 }
 
 impl Render for Viewer {
@@ -807,25 +828,13 @@ impl Render for Viewer {
                     .flex_1()
                     .min_h_0()
                     .child(self.render_panels(window, cx))
-                    .child(self.render_sidebar(cx)),
+                    .when(self.show_sidebar, |content| {
+                        content.child(self.render_sidebar(cx))
+                    }),
             )
             .child(self.render_status_bar(cx))
             .child(self.dialog_layer.clone());
         WindowFrame::new(root)
-    }
-}
-
-/// Where the views are in the window.
-fn view_area(window: &Window) -> Bounds<f32> {
-    let viewport = window.viewport_size();
-    let frame = window_insets(window);
-    let top = frame.top + f32::from(title_bar_height(window)) + TOOLBAR_HEIGHT;
-    Bounds {
-        origin: point(frame.left, top),
-        size: size(
-            (f32::from(viewport.width) - frame.left - frame.right - SIDEBAR_WIDTH).max(0.0),
-            (f32::from(viewport.height) - top - STATUS_BAR_HEIGHT - frame.bottom).max(0.0),
-        ),
     }
 }
 

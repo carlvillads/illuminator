@@ -4,7 +4,7 @@ use gpui::{Context, Pixels, Point, Size, Window, point, size};
 use illuminator_core::geometry::ViewPlane;
 use illuminator_core::slicer::fit_size;
 
-use super::{Layout, Panel, View, ViewHit, Viewer, view_area};
+use super::{Layout, Panel, View, ViewHit, Viewer};
 
 const LIGHTBOX_SLOT_OFFSET: usize = 6;
 
@@ -48,7 +48,7 @@ impl Viewer {
         if count == 0 {
             return Vec::new();
         }
-        let area = view_area(window).size;
+        let area = self.view_area(window).size;
         let mut orthogonal_cells: Vec<ViewCell> = ViewPlane::ALL
             .map(|axis| ViewCell {
                 base: 0,
@@ -173,7 +173,7 @@ impl Viewer {
     }
 
     pub(super) fn hit(&self, position: Point<Pixels>, window: &Window) -> Option<ViewHit> {
-        let origin = view_area(window).origin;
+        let origin = self.view_area(window).origin;
         let (x, y) = (
             f32::from(position.x) - origin.x,
             f32::from(position.y) - origin.y,

@@ -26,7 +26,7 @@ const BUTTON_PADDING: f32 = 0.5;
 const SEGMENT_GAP: f32 = 0.125;
 const GROUP_GAP: f32 = 1.0;
 const TOOLBAR_PADDING: f32 = 0.5;
-const N_ICON_BUTTONS: usize = 3;
+const N_ICON_BUTTONS: usize = 4;
 const ICON_BUTTON_WIDTH: f32 = 1.5;
 
 /// A toolbar button that shows its text or its icon
@@ -296,6 +296,25 @@ impl Viewer {
                             .tooltip_with_action("Shortcuts", &ShowHelp, context)
                             .on_click(cx.listener(|viewer, _, window, cx| {
                                 viewer.show_help(&ShowHelp, window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("sidebar-toggle")
+                            .ghost()
+                            .small()
+                            .icon(if self.show_sidebar {
+                                ApplicationUiIcon::SidebarOpen
+                            } else {
+                                ApplicationUiIcon::SidebarClosed
+                            })
+                            .tooltip(if self.show_sidebar {
+                                "Hide sidebar"
+                            } else {
+                                "Show sidebar"
+                            })
+                            .on_click(cx.listener(|viewer, _, _, cx| {
+                                viewer.show_sidebar = !viewer.show_sidebar;
+                                cx.notify();
                             })),
                     ),
             )
