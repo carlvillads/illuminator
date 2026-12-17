@@ -3,16 +3,18 @@
 use gpui::*;
 use illuminator_core::geometry::Point3D;
 
-use crate::controls::{Input, InputEvent, InputState, SelectAll, v_flex};
+use crate::controls::{
+    FocusNextField, FocusPreviousField, Input, InputEvent, InputState, SelectAll, h_flex, v_flex,
+};
 use crate::theme::ActiveTheme;
-use crate::ui::{format_position, parse_value};
+use crate::ui::parse_value;
 use crate::viewer::Viewer;
 
 pub struct PositionDialog {
     viewer: WeakEntity<Viewer>,
-    input: Entity<InputState>,
+    inputs: [Entity<InputState>; 3],
     error: Option<&'static str>,
-    _input_events: Subscription,
+    _input_events: [Subscription; 3],
 }
 
 impl PositionDialog {
@@ -22,30 +24,72 @@ impl PositionDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| {
-            let mut input = InputState::new(window, cx).default_value(format_position(current));
-            input.select_all(&SelectAll, window, cx); // typing replaces the old position
-            input
+        let inputs = [current.x, current.y, current.z].map(|value| {
+            cx.new(|cx| {
+                let mut input = InputState::new(window, cx).default_value(format!("{value:.1}"));
+                input.select_all(&SelectAll, window, cx); // typing replaces the old number
+                input
+            })
         });
-        let input_events = cx.subscribe(&input, |form: &mut Self, _, event, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                form.go(cx);
-            }
-        });
+        let input_events = inputs
+            .each_ref()
+            .map(|input| cx.subscribe_in(input, window, Self::on_input));
         Self {
             viewer,
-            input,
+            inputs,
             error: None,
             _input_events: input_events,
         }
     }
 
+    fn on_input(
+        &mut self,
+        input: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::PressEnter { .. } => self.go(cx),
+            // three numbers pasted into one box go into all three
+            InputEvent::Change => {
+                if let Some(Point3D { x, y, z }) = parse_position(&input.read(cx).value()) {
+                    for (input, value) in self.inputs.iter().zip([x, y, z]) {
+                        input.update(cx, |input, cx| {
+                            input.set_value(value.to_string(), window, cx)
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Tab stays in the dialog instead of going on to the fields behind it
+    fn move_focus(&mut self, steps: usize, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        let focused = self
+            .inputs
+            .iter()
+            .position(|input| input.focus_handle(cx).is_focused(window))
+            .unwrap_or(0);
+        self.inputs[(focused + steps) % 3].update(cx, |input, cx| {
+            input.focus_handle(cx).focus(window, cx);
+            input.select_all(&SelectAll, window, cx);
+        });
+    }
+
     fn go(&mut self, cx: &mut Context<Self>) {
-        let Some(position) = parse_position(&self.input.read(cx).value()) else {
-            self.error = Some("Type three numbers, for example 12.5, -30, 8");
+        let values = self
+            .inputs
+            .each_ref()
+            .map(|input| parse_value(&input.read(cx).value()));
+        let [Some(x), Some(y), Some(z)] = values else {
+            self.error = Some("Type a number in each box");
             cx.notify();
             return;
         };
+        let position = Point3D::new(x, y, z);
         match self
             .viewer
             .update(cx, |viewer, cx| viewer.go_to_position(position, cx))
@@ -61,7 +105,7 @@ impl PositionDialog {
 
 impl Focusable for PositionDialog {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.input.focus_handle(cx)
+        self.inputs[0].focus_handle(cx)
     }
 }
 
@@ -70,15 +114,27 @@ impl EventEmitter<DismissEvent> for PositionDialog {}
 impl Render for PositionDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        let boxes = ["X", "Y", "Z"]
+            .into_iter()
+            .zip(&self.inputs)
+            .map(|(axis, input)| {
+                h_flex()
+                    .flex_1()
+                    .gap_2()
+                    .child(div().text_color(theme.muted_foreground).child(axis))
+                    .child(Input::new(input).small())
+            });
         v_flex()
+            .capture_action(
+                cx.listener(|form, _: &FocusNextField, window, cx| form.move_focus(1, window, cx)),
+            )
+            .capture_action(cx.listener(|form, _: &FocusPreviousField, window, cx| {
+                form.move_focus(2, window, cx)
+            }))
             .gap_2()
             .text_sm()
-            .child(Input::new(&self.input).small())
             .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child("X, Y, Z in mm"),
+                h_flex().gap_3().children(boxes), //.child(div().text_color(theme.muted_foreground).child("mm")),
             )
             .children(
                 self.error

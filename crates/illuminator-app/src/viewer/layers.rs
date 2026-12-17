@@ -278,7 +278,7 @@ impl Viewer {
         let viewer = cx.entity().downgrade();
         let form = cx.new(|cx| PositionDialog::new(current, viewer, window, cx));
         self.dialog_layer.update(cx, |layer, cx| {
-            layer.open_view("Go to position", px(280.0), form.clone(), window, cx)
+            layer.open_view("Go to position", px(380.0), form.clone(), window, cx)
         });
         form.focus_handle(cx).focus(window, cx);
     }
