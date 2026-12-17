@@ -61,7 +61,8 @@ application_ui_icons! {
     Camera => "camera.svg",
     Expand => "maximize.svg",
     Checkmark => "checkmark.svg",
-    ChevronDown => "chevron--down.svg",
+    CaretDown => "caret--down.svg",
+    CaretLeft => "caret--left.svg",
     Settings => "settings.svg",
     SyncronizeAll => "registration.svg",
     VoxelAxes => "chart--3D.svg",
@@ -113,7 +114,7 @@ impl AssetSource for ApplicationAssets {
 mod tests {
     use super::{ApplicationAssets, ApplicationUiIcon};
     use crate::controls::window_frame::WINDOW_BUTTON_ICONS;
-    use crate::controls::{CHECKMARK_ICON, CHEVRON_DOWN_ICON, IconPath};
+    use crate::controls::{CARET_DOWN_ICON, CHECKMARK_ICON, IconPath};
     use gpui::AssetSource;
 
     #[test]
@@ -129,7 +130,7 @@ mod tests {
 
     #[test]
     fn controls_find_their_icons() {
-        for path in [CHECKMARK_ICON, CHEVRON_DOWN_ICON]
+        for path in [CHECKMARK_ICON, CARET_DOWN_ICON]
             .iter()
             .chain(WINDOW_BUTTON_ICONS)
         {
