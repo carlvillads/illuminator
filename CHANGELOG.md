@@ -22,6 +22,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Auto contrast (<kbd>A</kbd>) now follows the same window calculation as above.
 - The sidebar histogram leaves out extreme voxels when they would squeeze the rest together.
 - Reorganized the sidebar.
+- Foldable sections in the sidebar.
 - `-l` now links the label map to the file before it.
 
 ### Added
@@ -40,10 +41,16 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Icon on layers that are not shown in world coordinates.
 - Label maps can be linked to a scan so scans can be compared side by side with their own label maps.
 - Sidebar toggle.
+- Position, voxel, and values at the crosshair in the sidebar.
+- Settings for opacity and colormap of new layers.
+- Go to typed coordinates (<kbd>Ctrl</kbd>+<kbd>G</kbd>).
+- Frames of 4D volumes can be typed in.
+- Voxel axes and origin of the file in the layer details.
 
 ### Fixed
 
 - Keyboard shortcuts no longer run off the bottom of the help window.
+- Keyboard shortcuts no longer stop working after opening a dialog from another dialog.
 - The "1 to 99 %" and "5 to 95 %" window presets are no longer far too wide on volumes with some few extreme voxel intensities.
 
 ### Removed
