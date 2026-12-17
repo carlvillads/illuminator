@@ -16,7 +16,7 @@ pub struct CommandLine {
     #[arg(value_name = "FILE")]
     pub files: Vec<PathBuf>,
 
-    /// Volume to open as a label map. Opened on top of FILE(s).
+    /// Volume to open as a label map. Drawn on the FILE just before this argument.
     #[arg(short, long, value_name = "FILE")]
     pub labels: Vec<PathBuf>,
 
@@ -43,6 +43,10 @@ pub struct CommandLine {
     /// The colormap of each in `files` from the argument after it.
     #[arg(skip)]
     pub colormaps: Vec<Option<Colormap>>,
+
+    /// The index in `files` of the scan before each label map in `labels`.
+    #[arg(skip)]
+    pub label_scans: Vec<Option<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, ValueEnum)]
@@ -91,6 +95,10 @@ impl CommandLine {
         };
         let (files, labels) = (argument_indices("files"), argument_indices("labels"));
         let conflict = |message: &str| Self::command().error(ErrorKind::ArgumentConflict, message);
+        command_line.label_scans = labels
+            .iter()
+            .map(|&label| files.iter().rposition(|&file| file < label))
+            .collect();
         command_line.colormaps = vec![None; command_line.files.len()];
         for (position, &colormap) in argument_indices("colormap")
             .into_iter()
@@ -215,5 +223,23 @@ mod tests {
         ] {
             assert!(parse_arguments(&bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn label_maps_go_on_the_file_before_them() {
+        let command_line = parse_arguments(&[
+            "-l",
+            "loose.nii.gz",
+            "ct.nii.gz",
+            "-l",
+            "organs.nii.gz",
+            "-l",
+            "lesions.nii.gz",
+            "pet.nii.gz",
+            "-l",
+            "body.nii.gz",
+        ])
+        .unwrap();
+        assert_eq!(command_line.label_scans, [None, Some(0), Some(0), Some(1)]);
     }
 }

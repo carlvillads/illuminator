@@ -25,8 +25,8 @@ use crate::shortcuts::{
 };
 use crate::theme::ActiveTheme;
 use crate::ui::{
-    self, colormap_strip, format_editable_value, format_value, parse_value, rgb_to_rgba,
-    section_title,
+    self, StyleExtensions, colormap_strip, format_editable_value, format_value, parse_value,
+    rgb_to_rgba, section_title,
 };
 
 use super::{
@@ -57,8 +57,13 @@ impl Viewer {
         let display = &layer.display;
         let anatomical = display.geometry().anatomical;
         let overlaid = self.layout.is_overlaid();
-        let lowest_visible_layer = self.layers.iter().position(|layer| layer.visible);
+        let base = self.base_layer(index);
+        let stack = self.stack(base);
+        let stacked = stack.len() > 1;
+        let lowest_visible_layer = stack.into_iter().find(|&layer| self.layers[layer].visible);
+        // labels on a scan should follow the scan
         let show_world_link = !overlaid
+            && base == index
             && self.cursor_synchronization
             && self.sync_mode == SynchronizationMode::World
             && anatomical;
@@ -77,21 +82,18 @@ impl Viewer {
 
         ui::panel(strip_extension(&display.name()).to_string(), cx)
             .child(modes)
-            .when(
-                overlaid && lowest_visible_layer != Some(index),
-                |settings| {
-                    settings.child(
-                        ui::setting_row("Opacity", muted)
-                            .child(div().flex_1().child(Slider::new(&layer.opacity_slider)))
-                            .child(
-                                div()
-                                    .w(px(32.0))
-                                    .text_xs()
-                                    .child(format!("{:.0}%", layer.opacity * 100.0)),
-                            ),
-                    )
-                },
-            )
+            .when(stacked && lowest_visible_layer != Some(index), |settings| {
+                settings.child(
+                    ui::setting_row("Opacity", muted)
+                        .child(div().flex_1().child(Slider::new(&layer.opacity_slider)))
+                        .child(
+                            div()
+                                .w(px(32.0))
+                                .text_xs()
+                                .child(format!("{:.0}%", layer.opacity * 100.0)),
+                        ),
+                )
+            })
             .child(if display.label_mode() {
                 self.render_label_settings(index, cx)
             } else {
@@ -130,7 +132,7 @@ impl Viewer {
                     cx,
                 ))
             })
-            .when(overlaid && !anatomical, |settings| {
+            .when(stacked && !anatomical, |settings| {
                 settings.child(
                     div()
                         .text_xs()
@@ -142,6 +144,44 @@ impl Viewer {
                 settings.child(self.render_suv(index, cx))
             })
             .into_any_element()
+    }
+
+    /// The scan that the labels are drawn on when side by side
+    fn render_scan_choice(&self, index: usize, cx: &mut Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let name = |scan: usize| {
+            let name = self.layers[scan].display.name();
+            format!("{}: {}", scan + 1, strip_extension(&name))
+        };
+        let none = || "None".to_string();
+        let mut choices = vec![(none(), None)];
+        for (scan, layer) in self.layers.iter().enumerate() {
+            if !layer.display.label_mode() {
+                choices.push((name(scan), Some(layer.load_id)));
+            }
+        }
+        let viewer = cx.entity().downgrade();
+        let button = Button::new(("label-scan", index))
+            .xsmall()
+            .w_full()
+            .child(
+                div()
+                    .truncate_start()
+                    .child(self.scan_of(index).map_or_else(none, name)),
+            )
+            .dropdown_caret(true)
+            .tooltip("Draw the labels on this scan when side by side")
+            .dropdown_menu(move |menu, _, _| {
+                ui::add_choice_items(
+                    menu,
+                    &viewer,
+                    choices.clone(),
+                    move |viewer, scan, _, cx| {
+                        viewer.put_on_scan(index, scan, cx);
+                    },
+                )
+            });
+        ui::setting_row("On scan", muted).child(div().flex_1().min_w_0().child(button))
     }
 
     /// Settings of a layer shown as a label map
@@ -168,6 +208,7 @@ impl Viewer {
                             })),
                     ),
             )
+            .child(self.render_scan_choice(index, cx))
             .child(
                 Checkbox::new(id("outline"))
                     .label("Outline")

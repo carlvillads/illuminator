@@ -67,8 +67,9 @@ impl Viewer {
                 cx.listener(|viewer, event: &MouseDownEvent, window, cx| {
                     viewer.set_active_panel(event.position, window, cx);
                     viewer.window_drag = viewer.hit(event.position, window).map(|hit| {
-                        let layer = if viewer.layout.is_overlaid() {
-                            viewer.selected_layer
+                        let selected = viewer.selected_layer;
+                        let layer = if viewer.base_layer(selected) == hit.base {
+                            selected
                         } else {
                             hit.base
                         };
@@ -155,7 +156,7 @@ impl Viewer {
                 |text: &'static str| div().absolute().text_color(orientation_color).child(text);
             panel = panel
                 .child(div().absolute().inset_0().map(|frame| {
-                    if self.active_panel == (view.base_layer, view.axis)
+                    if self.active_panel() == Some((view.base_layer, view.axis))
                         && view.lightbox_slice.is_none()
                     {
                         frame.border_2().border_color(ring)
@@ -273,7 +274,8 @@ impl Viewer {
         };
         let values = view
             .layers
-            .clone()
+            .iter()
+            .copied()
             .filter(|&index| self.layers[index].visible)
             .map(|index| {
                 let value = self.layers[index]
@@ -282,11 +284,10 @@ impl Viewer {
                     .map_or("-".to_string(), |(_, value)| format_value(value));
                 numbered(index, value)
             });
-        let windowed_layer = if overlaid {
-            self.selected_layer().unwrap_or(view.base_layer)
-        } else {
-            view.base_layer
-        };
+        let windowed_layer = self
+            .selected_layer()
+            .filter(|index| view.layers.contains(index))
+            .unwrap_or(view.base_layer);
         let (window_text, bar) = match self.layers[windowed_layer].display.coloring() {
             Coloring::Labels { .. } => ("Labels".to_string(), None),
             Coloring::Intensity {

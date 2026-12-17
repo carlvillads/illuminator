@@ -22,6 +22,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Auto contrast (<kbd>A</kbd>) now follows the same window calculation as above.
 - The sidebar histogram leaves out extreme voxels when they would squeeze the rest together.
 - Reorganized the sidebar.
+- `-l` now links the label map to the file before it.
 
 ### Added
 
@@ -37,6 +38,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Nearest-neighbor interpolation setting.
 - "Sync all" button that puts all layers in world coordinates at the selected layer's position.
 - Icon on layers that are not shown in world coordinates.
+- Label maps can be linked to a scan so scans can be compared side by side with their own label maps.
 
 ### Fixed
 

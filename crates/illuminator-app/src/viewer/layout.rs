@@ -9,6 +9,39 @@ use super::{Layout, Panel, View, ViewHit, Viewer, view_area};
 const LIGHTBOX_SLOT_OFFSET: usize = 6;
 
 impl Viewer {
+    /// The scan that the labels of layer `index` are drawn on top of when side by side
+    pub(super) fn scan_of(&self, index: usize) -> Option<usize> {
+        let layer = self.layers.get(index)?;
+        let scan = layer.scan.filter(|_| layer.display.label_mode())?;
+        self.layers
+            .iter()
+            .position(|layer| layer.load_id == scan && !layer.display.label_mode())
+    }
+
+    /// Layer whose view shows the layer `index`
+    pub(super) fn base_layer(&self, index: usize) -> usize {
+        if self.layout.is_overlaid() {
+            0
+        } else {
+            self.scan_of(index).unwrap_or(index)
+        }
+    }
+
+    /// Layers that have their own view
+    pub(super) fn base_layers(&self) -> Vec<usize> {
+        (0..self.layers.len())
+            .filter(|&index| self.base_layer(index) == index)
+            .collect()
+    }
+
+    /// Layers drawn together in the view of layer `base`. Lowest first.
+    pub(super) fn stack(&self, base: usize) -> Vec<usize> {
+        let bases: Vec<usize> = (0..self.layers.len())
+            .map(|index| self.base_layer(index))
+            .collect();
+        stack_on(base, &bases)
+    }
+
     /// Every view on screen in reading order
     pub(super) fn views(&self, window: &Window) -> Vec<View> {
         let count = self.layers.len();
@@ -33,27 +66,24 @@ impl Viewer {
             });
         }
         let mip = self.show_mip;
+        let bases = self.base_layers();
         let cells: Vec<ViewCell> = match self.layout {
             Layout::Orthogonal => orthogonal_cells,
             Layout::Compare => orthogonal_cells
                 .iter()
-                .flat_map(|&cell| {
-                    (0..count).map(move |index| ViewCell {
-                        base: index,
-                        ..cell
-                    })
-                })
+                .flat_map(|&cell| bases.iter().map(move |&base| ViewCell { base, ..cell }))
                 .collect(),
-            Layout::Grid(axis) => (0..count)
-                .map(|index| ViewCell {
-                    base: index,
+            Layout::Grid(axis) => bases
+                .iter()
+                .map(|&base| ViewCell {
+                    base,
                     axis,
                     mip,
                     slice: None,
                 })
                 .collect(),
             Layout::Single { axis, layer } => {
-                let base = layer.filter(|&index| index < count).unwrap_or(0);
+                let base = self.base_layer(layer.filter(|&index| index < count).unwrap_or(0));
                 vec![ViewCell {
                     base,
                     axis,
@@ -78,7 +108,7 @@ impl Viewer {
         let (columns, rows) = match self.layout {
             // a short last page keeps the size of the views
             Layout::Lightbox(_) => self.lightbox_grid,
-            Layout::Compare => (count, cells.len().div_ceil(count)),
+            Layout::Compare => (bases.len(), cells.len().div_ceil(bases.len())),
             _ => {
                 let columns = optimal_grid_columns(cells.len(), area);
                 (columns, cells.len().div_ceil(columns))
@@ -86,7 +116,6 @@ impl Viewer {
         };
         let cell_size = size(area.width / columns as f32, area.height / rows as f32);
         let scale = window.scale_factor();
-        let overlaid = self.layout.is_overlaid();
         cells
             .into_iter()
             .enumerate()
@@ -123,7 +152,7 @@ impl Viewer {
                     size: cell_size,
                     axis,
                     base_layer: base,
-                    layers: if overlaid { 0..count } else { base..base + 1 },
+                    layers: self.stack(base),
                     image_pixels,
                     image_size: size(image_pixels.0 as f32 / scale, image_pixels.1 as f32 / scale),
                     zoom,
@@ -218,6 +247,13 @@ struct ViewCell {
     slice: Option<usize>,
 }
 
+/// Layers drawn together in the view of layer `base`, lowest first.
+/// `bases` has the layer whose view shows it for each layer
+fn stack_on(base: usize, bases: &[usize]) -> Vec<usize> {
+    let on_top = (0..bases.len()).filter(|&index| index != base && bases[index] == base);
+    std::iter::once(base).chain(on_top).collect()
+}
+
 fn lightbox_slices(current: usize, count: usize, step: usize, cells: usize) -> Vec<usize> {
     let (step, cells) = (step.max(1), cells.max(1));
     let phase = current % step;
@@ -241,7 +277,16 @@ fn optimal_grid_columns(count: usize, area: Size<f32>) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{lightbox_slices, optimal_grid_columns, size};
+    use super::{lightbox_slices, optimal_grid_columns, size, stack_on};
+
+    #[test]
+    fn label_maps_are_drawn_on_top_of_their_scan() {
+        let bases = [2, 1, 2, 1];
+        assert_eq!(stack_on(2, &bases), [2, 0]);
+        assert_eq!(stack_on(1, &bases), [1, 3]);
+        // overlaid layers keep their order
+        assert_eq!(stack_on(0, &[0, 0, 0]), [0, 1, 2]);
+    }
 
     #[test]
     fn lightbox_pages_hold_the_cursor() {

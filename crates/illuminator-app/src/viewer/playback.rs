@@ -173,7 +173,7 @@ impl Viewer {
 
     fn is_frame_drawn(&self, window: &Window) -> bool {
         self.views(window).iter().all(|view| {
-            view.layers.clone().all(|index| {
+            view.layers.iter().all(|&index| {
                 let layer = &self.layers[index];
                 !layer.visible
                     || layer.panel(view.slot).is_some_and(|panel| {

@@ -30,8 +30,7 @@ use illuminator_core::slicer::{Coloring, SampledSlice};
 use illuminator_core::suv::SuvInputs;
 use std::any::TypeId;
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
-use std::ops::Range;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -180,6 +179,7 @@ struct Layer {
     time_curve_pending: bool,
     suv: Option<SuvSettings>,
     load_id: u64,
+    scan: Option<u64>,  // The `load_id` of the scan to draw this layers labels on when side by side
     visible: bool,
     opacity: f32,
     opacity_slider: Entity<SliderState>,
@@ -208,6 +208,7 @@ impl Layer {
             time_curve_pending: false,
             suv,
             load_id,
+            scan: None,
             visible: true,
             opacity: DEFAULT_OVERLAY_OPACITY,
             opacity_slider,
@@ -252,7 +253,7 @@ struct View {
     size: Size<f32>,
     axis: ViewPlane,
     base_layer: usize,
-    layers: Range<usize>,
+    layers: Vec<usize>,
     image_pixels: (usize, usize),
     image_size: Size<f32>,
     zoom: Zoom,
@@ -391,7 +392,7 @@ pub struct Viewer {
     dialog_layer: Entity<DialogLayer>,
     corner_text: CornerTextLevel,
     pending_reloads: HashMap<u64, u64>,
-    label_map_loads: HashSet<u64>,
+    label_map_loads: HashMap<u64, Option<u64>>,
     requested_colormaps: HashMap<u64, Colormap>,
     released_images: Vec<Arc<RenderImage>>,
     plot_windows: HashMap<TypeId, AnyWindowHandle>,
@@ -419,8 +420,10 @@ impl Viewer {
         } else {
             LayoutName::Orthogonal
         };
+        let mut scan_ids = Vec::new();
         for (file, colormap) in command_line.files.into_iter().zip(command_line.colormaps) {
             let load_id = loader.enqueue(file);
+            scan_ids.push(load_id);
             if let Some(colormap) = colormap {
                 requested_colormaps.insert(load_id, colormap);
             }
@@ -428,7 +431,8 @@ impl Viewer {
         let label_map_loads = command_line
             .labels
             .into_iter()
-            .map(|file| loader.enqueue(file))
+            .zip(command_line.label_scans)
+            .map(|(file, scan)| (loader.enqueue(file), scan.map(|scan| scan_ids[scan])))
             .collect();
         let axis = command_line.plane.map_or(ViewPlane::Axial, ViewPlane::from);
         let layout = match command_line.layout.unwrap_or(default_layout) {
@@ -568,7 +572,7 @@ impl Viewer {
 
     fn active_panel(&self) -> Option<(usize, ViewPlane)> {
         let (index, axis) = self.active_panel;
-        (index < self.layers.len()).then_some((index, axis))
+        (index < self.layers.len()).then(|| (self.base_layer(index), axis))
     }
 
     fn selected_layer(&self) -> Option<usize> {
@@ -667,39 +671,34 @@ impl Viewer {
         cx.notify();
     }
 
+    /// Moves all layers drawn in the view of layer `base` to `cursor`
+    fn move_stack(&mut self, base: usize, cursor: Point3D) {
+        for index in self.stack(base) {
+            self.layers[index].display.set_cursor(cursor);
+        }
+    }
+
     fn synchronize_cursors_from(&mut self, active: usize) {
-        if self.layout.is_overlaid() {
-            // make sure overlaid layers share world pos
-            let cursor = self.layers[active].display.cursor();
-            for layer in &mut self.layers {
-                layer.display.set_cursor(cursor);
-            }
+        let base = self.base_layer(active);
+        self.move_stack(base, self.layers[active].display.cursor());
+        let source = &self.layers[base].display;
+        let (cursor, fraction) = (source.cursor(), source.normalized_cursor());
+        let in_world = self.sync_mode == SynchronizationMode::World;
+        if !self.cursor_synchronization || (in_world && !source.world_linked()) {
             return;
         }
-        if !self.cursor_synchronization {
-            return;
-        }
-        let source = &self.layers[active].display;
-        match self.sync_mode {
-            SynchronizationMode::World => {
-                if !source.world_linked() {
-                    return;
-                }
-                let cursor = source.cursor();
-                for (index, layer) in self.layers.iter_mut().enumerate() {
-                    if index != active && layer.display.world_linked() {
-                        layer.display.set_cursor(cursor);
-                    }
-                }
+        for other in self.base_layers() {
+            let display = &mut self.layers[other].display;
+            if other == base || (in_world && !display.world_linked()) {
+                continue;
             }
-            SynchronizationMode::Normalized => {
-                let fraction = source.normalized_cursor();
-                for (index, layer) in self.layers.iter_mut().enumerate() {
-                    if index != active {
-                        layer.display.set_normalized_cursor(fraction);
-                    }
-                }
+            if in_world {
+                display.set_cursor(cursor);
+            } else {
+                display.set_normalized_cursor(fraction);
             }
+            let cursor = display.cursor();
+            self.move_stack(other, cursor);
         }
     }
 
@@ -725,14 +724,13 @@ impl Viewer {
     }
 
     fn synchronize_cursors_from_first(&mut self) {
-        if self.layout.is_overlaid() {
-            if !self.layers.is_empty() {
-                self.synchronize_cursors_from(0);
-            }
-            return;
+        let bases = self.base_layers();
+        for &base in &bases {
+            self.move_stack(base, self.layers[base].display.cursor());
         }
-        let reference_layer = self.layers.iter().position(|layer| {
-            self.sync_mode == SynchronizationMode::Normalized || layer.display.world_linked()
+        let reference_layer = bases.into_iter().find(|&base| {
+            self.sync_mode == SynchronizationMode::Normalized
+                || self.layers[base].display.world_linked()
         });
         if let Some(reference_layer) = reference_layer {
             self.synchronize_cursors_from(reference_layer);

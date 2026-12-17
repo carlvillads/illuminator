@@ -90,7 +90,8 @@ impl Viewer {
         if let Some(colormap) = self.requested_colormaps.remove(&load_id) {
             display.colormap = colormap;
         }
-        if self.label_map_loads.remove(&load_id)
+        let label_map = self.label_map_loads.remove(&load_id);
+        if label_map.is_some()
             && let Err(error) = display.set_label_mode(true)
         {
             eprintln!("Illuminator: {}: {error}", display.name());
@@ -107,8 +108,16 @@ impl Viewer {
                 index
             })
         });
-        let layer = Layer::new(load_id, display, cx);
+        let mut layer = Layer::new(load_id, display, cx);
+        layer.scan = label_map.flatten();
         self.layers.insert(insertion_index, layer);
+    }
+
+    /// Draws the labels of layer `index` on the scan with the load_id `scan` when side by side
+    pub(super) fn put_on_scan(&mut self, index: usize, scan: Option<u64>, cx: &mut Context<Self>) {
+        self.layers[index].scan = scan;
+        self.synchronize_cursors_from(self.base_layer(index));
+        cx.notify();
     }
 
     pub(super) fn replace_layer(&mut self, load_id: u64, mut display: VolumeDisplay) {
@@ -262,12 +271,13 @@ impl Viewer {
             frame: layer.display.frame(),
         };
         let labels = snapshot(&self.layers[index]);
-        let candidates = self
-            .layers
-            .iter()
-            .enumerate()
-            .filter(|&(other, layer)| other != index && !layer.display.label_mode())
-            .map(|(_, layer)| snapshot(layer))
+        let mut scans: Vec<usize> = (0..self.layers.len())
+            .filter(|&other| other != index && !self.layers[other].display.label_mode())
+            .collect();
+        scans.sort_by_key(|&other| self.scan_of(index) != Some(other));
+        let candidates = scans
+            .into_iter()
+            .map(|other| snapshot(&self.layers[other]))
             .collect();
         let view = cx.new(|cx| LabelStatisticsView::new(labels, candidates, cx));
         self.dialog_layer.update(cx, |layer, cx| {

@@ -64,7 +64,7 @@ impl Viewer {
         if let Some(hit) = self.hit(position, window) {
             let panel = (hit.base, hit.axis);
             if panel != self.active_panel {
-                if !self.layout.is_overlaid() {
+                if self.base_layer(self.selected_layer) != hit.base {
                     self.selected_layer = hit.base;
                 }
                 self.active_panel = panel;

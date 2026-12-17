@@ -225,6 +225,12 @@ impl Viewer {
                         })),
                 )
             })
+            .children(self.scan_of(index).map(|scan| {
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("\u{2192}{}", scan + 1))
+            }))
             .child(
                 div()
                     .truncate_start()
