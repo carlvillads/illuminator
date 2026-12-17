@@ -65,6 +65,8 @@ application_ui_icons! {
     Settings => "settings.svg",
     SyncronizeAll => "registration.svg",
     VoxelAxes => "chart--3D.svg",
+    SidebarOpen => "open-panel--filled--right.svg",
+    SidebarClosed => "open-panel--right.svg",
 }
 
 const WINDOW_BUTTON_ICON_FILES: &[(&str, &[u8])] = &[
