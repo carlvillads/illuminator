@@ -11,6 +11,7 @@ mod controls;
 mod label_statistics;
 mod menus;
 mod native;
+mod position_dialog;
 mod screenshot;
 mod settings;
 mod settings_window;
