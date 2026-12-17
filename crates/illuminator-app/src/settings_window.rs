@@ -5,12 +5,13 @@ use gpui::*;
 
 use crate::controls::window_frame::{draws_title_bar, window_options};
 use crate::controls::{
-    Button, Checkbox, Input, InputEvent, InputState, WindowFrame, h_flex, v_flex,
+    Button, Checkbox, Input, InputEvent, InputState, Slider, SliderEvent, SliderState, WindowFrame,
+    h_flex, v_flex,
 };
 use crate::settings::{self, DisplayWindowPreset, Settings};
 use crate::shortcuts::{self, CloseWindow, window_preset_keys};
 use crate::theme::{self, ActiveTheme};
-use crate::ui::{parse_value, title_bar};
+use crate::ui::{self, parse_value, title_bar};
 
 const WINDOW_SIZE: (f32, f32) = (560.0, 650.0);
 const SIDEBAR_WIDTH: f32 = 120.0;
@@ -48,6 +49,7 @@ pub struct SettingsWindow {
     focus_handle: FocusHandle,
     page: Page,
     presets: Vec<PresetRow>,
+    default_opacity: Entity<SliderState>,
     error: Option<SharedString>,
 }
 
@@ -93,10 +95,20 @@ impl SettingsWindow {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
+        let opacity = cx.global::<Settings>().default_opacity;
+        let default_opacity =
+            cx.new(|_| SliderState::new().step(5.0).default_value(opacity * 100.0));
+        cx.subscribe(&default_opacity, |settings_window, _, event, cx| {
+            let SliderEvent::Change(percent) = event;
+            cx.global_mut::<Settings>().default_opacity = percent / 100.0;
+            settings_window.write(cx);
+        })
+        .detach();
         let mut settings_window = Self {
             focus_handle,
             page: Page::WindowPresets,
             presets: Vec::new(),
+            default_opacity,
             error: None,
         };
         settings_window.add_saved_rows(window, cx);
@@ -281,6 +293,35 @@ impl SettingsWindow {
             )
     }
 
+    /// What a layer starts with when it is opened
+    fn render_new_layers(&self, cx: &mut Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let settings = cx.global::<Settings>();
+        let (opacity, colormap) = (settings.default_opacity, settings.default_colormap());
+        let settings_window = cx.entity().downgrade();
+        let colormaps = ui::colormap_button("default-colormap", colormap, move |colormap, cx| {
+            let _ = settings_window.update(cx, |settings_window, cx| {
+                cx.global_mut::<Settings>().default_colormap = colormap.id().into();
+                settings_window.write(cx);
+            });
+        });
+        v_flex()
+            .gap_2()
+            .child(section_title("New Layers", cx))
+            .child(
+                ui::setting_row("Opacity", muted)
+                    .child(div().w(px(200.0)).child(Slider::new(&self.default_opacity)))
+                    .child(div().text_xs().child(format!("{:.0}%", opacity * 100.0))),
+            )
+            .child(ui::setting_row("Colormap", muted).child(div().w(px(200.0)).child(colormaps)))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child("Opacity is only used on layers that are on top of another one."),
+            )
+    }
+
     fn render_display(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme();
         v_flex().gap_2().child(section_title("Display", cx)).child(
@@ -298,6 +339,7 @@ impl SettingsWindow {
                 .text_color(theme.muted_foreground)
                 .child("Uses the value of the nearest voxel instead of trilinear interpolation between the surrounding voxels. Label maps always use nearest-neighbor.")
         )
+        .child(self.render_new_layers(cx).pt_4())
         .children(
             self.error
             .clone()

@@ -2,12 +2,11 @@
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Canvas, Context, Div, DragMoveEvent, Entity, Focusable,
-    Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
-    canvas, div, fill, point, px, relative,
+    AnyElement, App, AppContext, Bounds, Canvas, Context, Div, DragMoveEvent, Entity, Hsla,
+    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement,
+    Pixels, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, canvas, div,
+    fill, point, px, relative,
 };
-use illuminator_core::colormap::Colormap;
 use illuminator_core::display::VolumeDisplay;
 use illuminator_core::histogram::Histogram;
 use illuminator_core::metadata::strip_extension;
@@ -15,18 +14,15 @@ use illuminator_core::slicer::Coloring;
 use std::rc::Rc;
 
 use crate::assets::ApplicationUiIcon;
-use crate::controls::{
-    Button, Checkbox, Input, InputEvent, InputState, LineChart, PopupMenuItem, Slider, Tooltip,
-    h_flex, v_flex,
-};
+use crate::controls::{Button, Input, InputEvent, InputState, LineChart, Slider, h_flex, v_flex};
 use crate::settings::Settings;
 use crate::shortcuts::{
     self, FitWindow, ShowHistogramWindow, ShowTimeSeriesWindow, window_preset_keys,
 };
 use crate::theme::ActiveTheme;
 use crate::ui::{
-    self, StyleExtensions, colormap_strip, format_editable_value, format_value, parse_value,
-    rgb_to_rgba, section_title,
+    self, StyleExtensions, format_editable_value, format_value, parse_value, rgb_to_rgba,
+    section_title,
 };
 
 use super::{
@@ -70,6 +66,7 @@ impl Viewer {
         let mode_button = |id: &'static str, label: &'static str, label_mode: bool| {
             Button::new((id, index))
                 .xsmall()
+                .flex_1()
                 .label(label)
                 .selected(display.label_mode() == label_mode)
                 .on_click(cx.listener(move |viewer, _, _, cx| {
@@ -80,27 +77,10 @@ impl Viewer {
             .child(mode_button("mode-intensity", "Intensity", false))
             .child(mode_button("mode-labels", "Labels", true));
 
-        ui::panel(strip_extension(&display.name()).to_string(), cx)
-            .child(modes)
-            .when(stacked && lowest_visible_layer != Some(index), |settings| {
-                settings.child(
-                    ui::setting_row("Opacity", muted)
-                        .child(div().flex_1().child(Slider::new(&layer.opacity_slider)))
-                        .child(
-                            div()
-                                .w(px(32.0))
-                                .text_xs()
-                                .child(format!("{:.0}%", layer.opacity * 100.0)),
-                        ),
-                )
-            })
-            .child(if display.label_mode() {
-                self.render_label_settings(index, cx)
-            } else {
-                self.render_intensity_settings(index, cx)
-            })
-            .when(display.has_anatomical_transform(), |settings| {
-                settings.child(display_checkbox(
+        let axes = h_flex()
+            .gap_1()
+            .when(display.has_anatomical_transform(), |axes| {
+                axes.child(display_switch(
                     index,
                     "native",
                     "Native axes",
@@ -109,8 +89,8 @@ impl Viewer {
                     cx,
                 ))
             })
-            .when(display.units_unknown(), |settings| {
-                settings.child(display_checkbox(
+            .when(display.units_unknown(), |axes| {
+                axes.child(display_switch(
                     index,
                     "assume-millimeters",
                     "Assume mm",
@@ -119,8 +99,8 @@ impl Viewer {
                     cx,
                 ))
             })
-            .when(show_world_link, |settings| {
-                settings.child(display_checkbox(
+            .when(show_world_link, |axes| {
+                axes.child(display_switch(
                     index,
                     "link",
                     "Link in world",
@@ -131,6 +111,29 @@ impl Viewer {
                     },
                     cx,
                 ))
+            });
+        let has_axes = display.has_anatomical_transform() || display.units_unknown();
+
+        let content = v_flex()
+            .child(modes)
+            .when(stacked && lowest_visible_layer != Some(index), |settings| {
+                let percent = format!("{:.0} %", layer.opacity * 100.0);
+                settings.child(
+                    ui::setting_row("Opacity", muted).child(
+                        div()
+                            .flex_1()
+                            .child(Slider::new(&layer.opacity_slider).label(percent)),
+                    ),
+                )
+            })
+            .child(ui::divider(cx))
+            .child(if display.label_mode() {
+                self.render_label_settings(index, cx)
+            } else {
+                self.render_intensity_settings(index, cx)
+            })
+            .when(has_axes || show_world_link, |settings| {
+                settings.child(ui::divider(cx)).child(axes)
             })
             .when(stacked && !anatomical, |settings| {
                 settings.child(
@@ -141,9 +144,17 @@ impl Viewer {
                 )
             })
             .when(!display.label_mode(), |settings| {
-                settings.child(self.render_suv(index, cx))
-            })
-            .into_any_element()
+                settings
+                    .child(ui::divider(cx))
+                    .child(self.render_suv(index, cx))
+            });
+        self.section(
+            "layer",
+            strip_extension(&display.name()).to_string(),
+            content,
+            cx,
+        )
+        .into_any_element()
     }
 
     /// The scan that the labels are drawn on when side by side
@@ -210,11 +221,13 @@ impl Viewer {
             )
             .child(self.render_scan_choice(index, cx))
             .child(
-                Checkbox::new(id("outline"))
+                Button::new(id("outline"))
+                    .xsmall()
                     .label("Outline")
-                    .checked(display.outline)
-                    .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
-                        viewer.layers[index].display.outline = *checked;
+                    .selected(display.outline)
+                    .on_click(cx.listener(move |viewer, _, _, cx| {
+                        let outline = &mut viewer.layers[index].display.outline;
+                        *outline = !*outline;
                         cx.notify();
                     })),
             )
@@ -231,8 +244,7 @@ impl Viewer {
             .gap_1p5()
             .child(
                 ui::setting_row("Window", muted)
-                    .child(div().flex_1())
-                    .child(self.window_presets_button(index, cx))
+                    .child(div().flex_1().child(self.window_presets_button(index, cx)))
                     .child(
                         Button::new(id("auto"))
                             .xsmall()
@@ -271,11 +283,14 @@ impl Viewer {
             .child(self.render_histogram(index, cx))
             .child(self.render_colormaps(index, cx))
             .child(
-                Checkbox::new(id("transparent-below-window"))
+                Button::new(id("transparent-below-window"))
+                    .xsmall()
                     .label("Transparent below window")
-                    .checked(display.transparent_below_window)
-                    .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
-                        viewer.layers[index].display.transparent_below_window = *checked;
+                    .selected(display.transparent_below_window)
+                    .on_click(cx.listener(move |viewer, _, _, cx| {
+                        let transparent =
+                            &mut viewer.layers[index].display.transparent_below_window;
+                        *transparent = !*transparent;
                         cx.notify();
                     })),
             )
@@ -302,14 +317,16 @@ impl Viewer {
         let Some(suv) = layer.suv else {
             return ui::setting_row("SUV", muted).child(edit.label("Set up\u{2026}"));
         };
+        let enabled = layer.display.scale() != 1.0;
         h_flex()
             .gap_2()
             .child(
-                Checkbox::new(("suv", index))
+                Button::new(("suv", index))
+                    .xsmall()
                     .label(suv.inputs.normalization.suv_name())
-                    .checked(layer.display.scale() != 1.0)
-                    .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
-                        viewer.set_suv_enabled(index, *checked, cx);
+                    .selected(enabled)
+                    .on_click(cx.listener(move |viewer, _, _, cx| {
+                        viewer.set_suv_enabled(index, !enabled, cx);
                     })),
             )
             .child(div().flex_1().text_xs().text_color(muted).child(suv.source))
@@ -332,11 +349,9 @@ impl Viewer {
             (&self.limit_inputs.low, low),
             (&self.limit_inputs.high, high),
         ] {
-            let text = format_editable_value(limit);
-            let state = input.read(cx);
-            if !state.focus_handle(cx).is_focused(window) && state.value().as_ref() != text {
-                input.update(cx, |state, cx| state.set_value(text, window, cx));
-            }
+            input.update(cx, |input, cx| {
+                input.show(format_editable_value(limit), window, cx)
+            });
         }
     }
 
@@ -391,31 +406,12 @@ impl Viewer {
         let muted = cx.theme().muted_foreground;
         let current = self.layers[index].display.colormap;
         let viewer = cx.entity().downgrade();
-        let button = Button::new(("colormap", index))
-            .xsmall()
-            .w_full()
-            .child(colormap_preview(current))
-            .dropdown_caret(true)
-            .dropdown_menu(move |mut menu, _, _| {
-                for colormap in Colormap::ALL {
-                    let viewer = viewer.clone();
-                    let item = PopupMenuItem::element(move |_, _| {
-                        colormap_preview(colormap)
-                            .id(colormap.id())
-                            .flex_1()
-                            .tooltip(Tooltip::text(colormap.description()))
-                    })
-                    .checked(colormap == current)
-                    .on_click(move |_, _, cx| {
-                        let _ = viewer.update(cx, |viewer, cx| {
-                            viewer.layers[index].display.colormap = colormap;
-                            cx.notify();
-                        });
-                    });
-                    menu = menu.item(item);
-                }
-                menu
+        let button = ui::colormap_button(("colormap", index), current, move |colormap, cx| {
+            let _ = viewer.update(cx, |viewer, cx| {
+                viewer.layers[index].display.colormap = colormap;
+                cx.notify();
             });
+        });
         ui::setting_row("Colormap", muted).child(div().flex_1().child(button))
     }
 
@@ -720,6 +716,7 @@ impl Viewer {
         let load_id = self.layers[index].load_id;
         Button::new(("presets", index))
             .xsmall()
+            .w_full()
             .label("Presets")
             .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, cx| {
@@ -780,21 +777,22 @@ impl WindowLimitInputs {
     }
 }
 
-/// Checkbox that changes a display setting of the layer at `index`.
-fn display_checkbox(
+/// Button that switches a display setting of the layer at `index` on and off.
+fn display_switch(
     index: usize,
     id: &'static str,
     label: &'static str,
-    checked: bool,
+    on: bool,
     apply_setting: fn(&mut VolumeDisplay, bool) -> illuminator_core::Result<()>,
     cx: &mut Context<Viewer>,
-) -> Checkbox {
-    Checkbox::new((id, index as u64))
+) -> Button {
+    Button::new((id, index as u64))
+        .xsmall()
+        .flex_auto()
         .label(label)
-        .checked(checked)
-        .on_click(cx.listener(move |viewer, checked: &bool, _, cx| {
-            let checked = *checked;
-            viewer.modify_display(index, |display| apply_setting(display, checked), cx);
+        .selected(on)
+        .on_click(cx.listener(move |viewer, _, _, cx| {
+            viewer.modify_display(index, |display| apply_setting(display, !on), cx);
         }))
 }
 
@@ -865,15 +863,6 @@ fn column_canvas(columns: Vec<SidebarColumn>, column_count: f32) -> Canvas<()> {
             }
         },
     )
-}
-
-/// A color strip and the name of `colormap`.
-fn colormap_preview(colormap: Colormap) -> Div {
-    h_flex()
-        .gap_2()
-        .text_xs()
-        .child(div().w(px(48.0)).child(colormap_strip(colormap, false, 12)))
-        .child(colormap.name())
 }
 
 /// `shown` with the limit of all values if the histogram does not reach it

@@ -129,10 +129,8 @@ impl CommandLine {
 
 /// Colormap by its id.
 fn colormap_parser() -> impl TypedValueParser<Value = Colormap> {
-    PossibleValuesParser::new(Colormap::ALL.map(Colormap::id)).map(|id| {
-        let colormap = Colormap::ALL.into_iter().find(|c| c.id() == id);
-        colormap.expect("only ids pass the parser")
-    })
+    PossibleValuesParser::new(Colormap::ALL.map(Colormap::id))
+        .map(|id| Colormap::from_id(&id).expect("only ids pass the parser"))
 }
 
 fn parse_window_size(text: &str) -> Result<(f32, f32), String> {

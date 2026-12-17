@@ -27,6 +27,8 @@ actions!(
         TogglePlayback,
         /// Puts the active volume's cursor back on its center voxel
         CenterCursor,
+        /// Asks for coordinates to move the crosshair to
+        GoToPosition,
         /// Fits the active volume's contrast to its current frame
         FitWindow,
         /// Switches the active volume to the next colormap
@@ -192,6 +194,7 @@ pub fn bind_keys(cx: &mut App) {
             viewer_context,
         ),
         KeyBinding::new(secondary_keystroke!("r"), ReloadLayer, viewer_context),
+        KeyBinding::new(secondary_keystroke!("g"), GoToPosition, viewer_context),
         KeyBinding::new("alt-k", MoveLayerUp, viewer_context),
         KeyBinding::new("alt-j", MoveLayerDown, viewer_context),
         KeyBinding::new("=", ZoomIn, outside_text_input),
@@ -233,6 +236,7 @@ pub fn help_entries() -> Vec<(String, &'static str)> {
         ("Shift+\u{2191}/\u{2193}".into(), "Next/previous ten slices"),
         ("\u{2190}/\u{2192}".into(), "Previous/next frame"),
         ("H".into(), "Center cursor"),
+        (format!("{SECONDARY_MODIFIER}G"), "Go to position"),
         ("A".into(), "Auto contrast"),
         ("M".into(), "Next colormap"),
         ("L".into(), "Label map"),

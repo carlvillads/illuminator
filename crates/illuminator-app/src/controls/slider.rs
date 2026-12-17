@@ -2,8 +2,8 @@
 
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, Context, DragMoveEvent, Empty, Entity, EventEmitter, MouseButton, Pixels, Window,
-    canvas, div, px, relative,
+    App, Bounds, Context, DragMoveEvent, Empty, Entity, EventEmitter, MouseButton, Pixels,
+    SharedString, Window, canvas, div, px, relative,
 };
 
 use crate::theme::ActiveTheme;
@@ -116,13 +116,20 @@ impl Render for InvisibleDragPreview {
 #[derive(IntoElement)]
 pub struct Slider {
     state: Entity<SliderState>,
+    label: Option<SharedString>,
 }
 
 impl Slider {
     pub fn new(state: &Entity<SliderState>) -> Self {
         Self {
             state: state.clone(),
+            label: None,
         }
+    }
+
+    pub fn label(mut self, text: impl Into<SharedString>) -> Self {
+        self.label = Some(text.into());
+        self
     }
 }
 
@@ -136,9 +143,6 @@ impl RenderOnce for Slider {
             .id(gpui::ElementId::View(self.state.entity_id()))
             .relative()
             .w_full()
-            .h(px(HIT_HEIGHT))
-            .flex()
-            .items_center()
             .child(
                 canvas(
                     move |bounds, _, cx| measure.update(cx, |state, _| state.track = bounds),
@@ -147,26 +151,49 @@ impl RenderOnce for Slider {
                 .absolute()
                 .size_full(),
             )
-            .child(
-                div()
-                    .w_full()
-                    .h_1()
-                    .rounded_full()
-                    .bg(bar.opacity(0.25))
-                    .child(div().h_full().rounded_full().bg(bar).w(relative(fraction))),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px((HIT_HEIGHT - THUMB_SIZE) / 2.0))
-                    .left(relative(fraction))
-                    .ml(px(-THUMB_SIZE / 2.0))
-                    .size(px(THUMB_SIZE))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(bar)
-                    .bg(thumb),
-            )
+            .map(|slider| match self.label {
+                Some(label) => slider
+                    .h_5()
+                    .rounded(theme.radius)
+                    .overflow_hidden()
+                    .bg(theme.secondary)
+                    .child(div().h_full().bg(bar.opacity(0.4)).w(relative(fraction)))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_xs()
+                            .text_color(theme.button_foreground)
+                            .child(label),
+                    ),
+                None => slider
+                    .h(px(HIT_HEIGHT))
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .w_full()
+                            .h_1()
+                            .rounded_full()
+                            .bg(bar.opacity(0.25))
+                            .child(div().h_full().rounded_full().bg(bar).w(relative(fraction))),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px((HIT_HEIGHT - THUMB_SIZE) / 2.0))
+                            .left(relative(fraction))
+                            .ml(px(-THUMB_SIZE / 2.0))
+                            .size(px(THUMB_SIZE))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(bar)
+                            .bg(thumb),
+                    ),
+            })
             .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                 press.update(cx, |state, cx| state.move_to_pointer(event.position.x, cx));
             })

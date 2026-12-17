@@ -94,6 +94,10 @@ impl Colormap {
         // `as u8` turns nans into 0 making invalid values black
         rgb.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
     }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|colormap| colormap.id() == id)
+    }
 }
 
 /// A colormap sampled into a table

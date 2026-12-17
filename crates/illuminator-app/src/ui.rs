@@ -2,13 +2,14 @@
 
 use gpui::*;
 use illuminator_core::colormap::Colormap;
+use illuminator_core::geometry::Point3D;
 use illuminator_core::labels::label_color;
 use std::rc::Rc;
 
-use crate::controls::{PopupMenu, PopupMenuItem, TitleBar, h_flex, v_flex};
+use crate::controls::{Button, PopupMenu, PopupMenuItem, TitleBar, Tooltip, h_flex, v_flex};
 use crate::theme::ActiveTheme;
 
-const CAPTION_WIDTH: f32 = 64.0;
+const CAPTION_WIDTH: f32 = 48.0;
 
 pub trait StyleExtensions: Styled + Sized {
     fn truncate_start(self) -> Self {
@@ -68,17 +69,9 @@ pub fn format_value(value: f64) -> String {
     }
 }
 
-/// A titled section of the sidebar
-pub fn panel(title: impl Into<SharedString>, cx: &App) -> Div {
-    v_flex().gap_1p5().child(
-        div()
-            .text_xs()
-            .text_color(cx.theme().muted_foreground)
-            .overflow_hidden()
-            .whitespace_nowrap()
-            .text_ellipsis_start()
-            .child(title.into()),
-    )
+/// Thin line between groups of settings
+pub fn divider(cx: &App) -> Div {
+    div().h(px(1.0)).bg(cx.theme().list)
 }
 
 /// Title inside a panel
@@ -133,6 +126,49 @@ pub fn add_choice_items<E: 'static, L: Into<SharedString>, T: Copy + 'static>(
 
 pub fn title_bar(title: &'static str) -> TitleBar {
     TitleBar::new().child(div().text_sm().child(title))
+}
+
+/// The coordinates of `point` in the form that the "Go to position" dialog reads
+pub fn format_position(point: Point3D) -> String {
+    format!("{:.1}, {:.1}, {:.1}", point.x, point.y, point.z)
+}
+
+/// A button that shows the colormap `current`
+pub fn colormap_button(
+    id: impl Into<ElementId>,
+    current: Colormap,
+    on_choose: impl Fn(Colormap, &mut App) + 'static,
+) -> Button {
+    let choose = Rc::new(on_choose);
+    Button::new(id)
+        .xsmall()
+        .w_full()
+        .child(colormap_preview(current))
+        .dropdown_caret(true)
+        .dropdown_menu(move |mut menu, _, _| {
+            for colormap in Colormap::ALL {
+                let choose = Rc::clone(&choose);
+                let item = PopupMenuItem::element(move |_, _| {
+                    colormap_preview(colormap)
+                        .id(colormap.id())
+                        .flex_1()
+                        .tooltip(Tooltip::text(colormap.description()))
+                })
+                .checked(colormap == current)
+                .on_click(move |_, _, cx| choose(colormap, cx));
+                menu = menu.item(item);
+            }
+            menu
+        })
+}
+
+/// A color strip and the name of `colormap`
+pub fn colormap_preview(colormap: Colormap) -> Div {
+    h_flex()
+        .gap_2()
+        .text_xs()
+        .child(div().w(px(48.0)).child(colormap_strip(colormap, false, 12)))
+        .child(colormap.name())
 }
 
 #[cfg(test)]

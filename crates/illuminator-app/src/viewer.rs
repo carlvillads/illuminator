@@ -30,7 +30,7 @@ use illuminator_core::slicer::{Coloring, SampledSlice};
 use illuminator_core::suv::SuvInputs;
 use std::any::TypeId;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -38,18 +38,20 @@ use std::time::{Duration, Instant};
 
 use crate::command_line::{CommandLine, LayoutName};
 use crate::controls::window_frame::{content_insets, draws_title_bar, title_bar_height};
-use crate::controls::{DialogLayer, SliderEvent, SliderState, WindowFrame, h_flex, v_flex};
+use crate::controls::{
+    DialogLayer, InputState, SliderEvent, SliderState, WindowFrame, h_flex, v_flex,
+};
+use crate::settings::{self, Settings};
 use crate::shortcuts::{self, *};
 use crate::ui::title_bar;
 use crate::zoom::{VisibleRegion, Zoom};
-use crate::{native, settings, theme};
+use crate::{native, theme};
 
 use self::layer_settings::WindowLimitInputs;
 use self::mouse::PanDrag;
 use self::playback::FrameSlider;
 
 const SIDEBAR_WIDTH: f32 = 240.0;
-const DEFAULT_OVERLAY_OPACITY: f32 = 0.5;
 const TOOLBAR_HEIGHT: f32 = 36.0;
 const STATUS_BAR_HEIGHT: f32 = 24.0;
 const CORNER_TEXT_FONT_SIZE: f32 = 10.0;
@@ -199,7 +201,8 @@ impl Layer {
             }
             None => None,
         };
-        let (opacity_slider, opacity_changes) = opacity_slider(load_id, cx);
+        let opacity = cx.global::<Settings>().default_opacity.clamp(0.0, 1.0);
+        let (opacity_slider, opacity_changes) = opacity_slider(load_id, opacity, cx);
         Self {
             display,
             panels: Vec::new(),
@@ -210,7 +213,7 @@ impl Layer {
             load_id,
             scan: None,
             visible: true,
-            opacity: DEFAULT_OVERLAY_OPACITY,
+            opacity,
             opacity_slider,
             _opacity_changes: opacity_changes,
         }
@@ -374,6 +377,8 @@ pub struct Viewer {
     show_sidebar: bool,
     frame: usize,
     frame_slider: Option<FrameSlider>,
+    frame_input: Entity<InputState>,
+    folded_sections: HashSet<&'static str>,
     playback_task: Option<Task<()>>,
     playback_frames_per_second: u32,
     time_curve_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -480,9 +485,11 @@ impl Viewer {
         let focus_handle = cx.focus_handle();
         focus_handle.focus(window, cx);
         let limit_inputs = WindowLimitInputs::new(window, cx);
-        // redraws views when a setting is changed
-        cx.observe_global::<settings::Settings>(|_, cx| cx.notify())
+        let frame_input = cx.new(|cx| InputState::new(window, cx));
+        cx.subscribe_in(&frame_input, window, Self::handle_frame_input)
             .detach();
+        // redraws views when a setting is changed
+        cx.observe_global::<Settings>(|_, cx| cx.notify()).detach();
         Self {
             cache,
             loader,
@@ -495,6 +502,8 @@ impl Viewer {
             show_sidebar: true,
             frame: 0,
             frame_slider: None,
+            frame_input,
+            folded_sections: HashSet::new(),
             playback_task: None,
             playback_frames_per_second: 5,
             time_curve_bounds: Rc::default(),
@@ -768,6 +777,9 @@ impl Render for Viewer {
         self.schedule_histogram(cx);
         self.schedule_time_curve(cx);
         self.refresh_window_limit_inputs(window, cx);
+        self.frame_input.update(cx, |input, cx| {
+            input.show((self.frame + 1).to_string(), window, cx)
+        });
 
         let root = theme::window_root(v_flex(), cx)
             .track_focus(&self.focus_handle)
@@ -782,6 +794,7 @@ impl Render for Viewer {
             .on_action(cx.listener(Self::previous_frame))
             .on_action(cx.listener(Self::toggle_playback))
             .on_action(cx.listener(Self::center_cursor))
+            .on_action(cx.listener(Self::open_position_form))
             .on_action(cx.listener(Self::fit_window_action))
             .on_action(cx.listener(Self::next_colormap))
             .on_action(cx.listener(Self::toggle_label_mode))
@@ -843,13 +856,17 @@ fn window_insets(window: &Window) -> Edges<f32> {
     content_insets(window).map(|inset| f32::from(*inset))
 }
 
-fn opacity_slider(load_id: u64, cx: &mut Context<Viewer>) -> (Entity<SliderState>, Subscription) {
+fn opacity_slider(
+    load_id: u64,
+    opacity: f32,
+    cx: &mut Context<Viewer>,
+) -> (Entity<SliderState>, Subscription) {
     let state = cx.new(|_| {
         SliderState::new()
             .min(0.0)
             .max(100.0)
             .step(5.0)
-            .default_value(DEFAULT_OVERLAY_OPACITY * 100.0)
+            .default_value(opacity * 100.0)
     });
     let changes = cx.subscribe(&state, move |viewer, _, event: &SliderEvent, cx| {
         if let SliderEvent::Change(value) = event

@@ -1,6 +1,7 @@
 //! User settings
 
 use gpui::{App, Global};
+use illuminator_core::colormap::Colormap;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,15 @@ pub struct Settings {
     pub window_presets: Vec<DisplayWindowPreset>,
     pub recent_files: Vec<PathBuf>,
     pub nearest_neighbor: bool,
+    pub default_opacity: f32,
+    pub default_colormap: String,
+}
+
+impl Settings {
+    /// Colormap of new layers
+    pub fn default_colormap(&self) -> Colormap {
+        Colormap::from_id(&self.default_colormap).unwrap_or_default()
+    }
 }
 
 impl Default for Settings {
@@ -19,6 +29,8 @@ impl Default for Settings {
             window_presets: default_window_presets(),
             recent_files: Vec::new(),
             nearest_neighbor: false,
+            default_opacity: 0.5,
+            default_colormap: Colormap::default().id().into(),
         }
     }
 }
@@ -140,7 +152,7 @@ fn path() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Settings, default_window_presets, push_recent, restore_default_presets};
+    use super::{Colormap, Settings, default_window_presets, push_recent, restore_default_presets};
     use std::path::PathBuf;
 
     #[test]
@@ -157,6 +169,21 @@ mod tests {
         let text = "[[window_presets]]\nname = \"Liver\"\nlow = -10\nhigh = 140\n";
         let settings: Settings = toml::from_str(text).unwrap();
         assert_eq!(settings.window_presets[0].high, 140.0);
+    }
+
+    #[test]
+    fn new_layer_defaults_are_readable_and_checked() {
+        let mut settings = Settings {
+            default_opacity: 0.35,
+            ..Settings::default()
+        };
+        settings.default_colormap = "viridis".into();
+        let text = toml::to_string_pretty(&settings).unwrap();
+        assert!(text.contains("default_opacity = 0.35\n"), "{text}");
+        assert!(text.contains("default_colormap = \"viridis\"\n"), "{text}");
+        assert_eq!(settings.default_colormap(), Colormap::Viridis);
+        settings.default_colormap = "virdis".into();
+        assert_eq!(settings.default_colormap(), Colormap::Grayscale);
     }
 
     #[test]

@@ -1,12 +1,18 @@
 //! Adding, closing, moving, and reloading layers. One layer's contrast and SUV.
 
-use gpui::{AppContext, Bounds, Context, DismissEvent, EventEmitter, Pixels, Point, Window, px};
+use gpui::{
+    AppContext, Bounds, Context, DismissEvent, EventEmitter, Focusable, Pixels, Point, Window, px,
+};
 use illuminator_core::display::VolumeDisplay;
+use illuminator_core::geometry::Point3D;
 use illuminator_core::histogram::Histogram;
 use illuminator_core::suv::SuvInputs;
 use std::cmp::Ordering;
 
 use crate::label_statistics::{LabelStatisticsView, LayerSnapshot};
+use crate::position_dialog::PositionDialog;
+use crate::settings::Settings;
+use crate::shortcuts::GoToPosition;
 use crate::suv_form::SuvForm;
 
 use super::{
@@ -87,9 +93,10 @@ impl Viewer {
         if let Err(error) = display.set_frame(self.frame) {
             eprintln!("Illuminator: {}: {error}", display.name());
         }
-        if let Some(colormap) = self.requested_colormaps.remove(&load_id) {
-            display.colormap = colormap;
-        }
+        display.colormap = self
+            .requested_colormaps
+            .remove(&load_id)
+            .unwrap_or_else(|| cx.global::<Settings>().default_colormap());
         let label_map = self.label_map_loads.remove(&load_id);
         if label_map.is_some()
             && let Err(error) = display.set_label_mode(true)
@@ -256,6 +263,39 @@ impl Viewer {
         self.dialog_layer.update(cx, |layer, cx| {
             layer.open_view("SUV", px(420.0), form, window, cx)
         });
+    }
+
+    pub(super) fn open_position_form(
+        &mut self,
+        _: &GoToPosition,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(index) = self.selected_layer() else {
+            return;
+        };
+        let current = self.layers[index].display.cursor();
+        let viewer = cx.entity().downgrade();
+        let form = cx.new(|cx| PositionDialog::new(current, viewer, window, cx));
+        self.dialog_layer.update(cx, |layer, cx| {
+            layer.open_view("Go to position", px(280.0), form.clone(), window, cx)
+        });
+        form.focus_handle(cx).focus(window, cx);
+    }
+
+    /// Moves the crosshair of the selected layer.
+    /// False if `position` is outside its view
+    pub fn go_to_position(&mut self, position: Point3D, cx: &mut Context<Self>) -> bool {
+        let Some(index) = self.selected_layer() else {
+            return false;
+        };
+        let base = self.base_layer(index);
+        let moved = self.layers[base].display.go_to(position);
+        if moved {
+            self.synchronize_cursors_from(base);
+            cx.notify();
+        }
+        moved
     }
 
     pub(super) fn show_statistics(

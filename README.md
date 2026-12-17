@@ -78,6 +78,7 @@ Press <kbd>?</kbd> in Illuminator to see this list.
 | <kbd>Alt</kbd>+<kbd>J</kbd>/<kbd>K</kbd> | Move layer down/up |
 | <kbd>V</kbd> | Show or hide layer |
 | <kbd>H</kbd> | Center cursor |
+| <kbd>Ctrl</kbd>+<kbd>G</kbd> | Go to coordinates |
 | <kbd>A</kbd> | Auto contrast |
 | <kbd>M</kbd> | Next colormap |
 | <kbd>L</kbd>/<kbd>Shift</kbd>+<kbd>L</kbd> | Label map on/off/toggle outlines |

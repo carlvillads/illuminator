@@ -63,7 +63,11 @@ impl DialogLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let previous_focus = window.focused(cx);
+        // a dialog that replaces another one gives the focus back to what had it before both
+        let previous_focus = match self.active.take() {
+            Some(replaced) => replaced.previous_focus,
+            None => window.focused(cx),
+        };
         self.active = Some(ActiveDialog {
             title: title.into(),
             width,

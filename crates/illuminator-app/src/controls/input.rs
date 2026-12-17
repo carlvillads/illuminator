@@ -212,6 +212,13 @@ impl InputState {
         cx.notify();
     }
 
+    /// Shows `text` unless the user is typing in the field
+    pub fn show(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.focus_handle.is_focused(window) && self.text != text {
+            self.set_value(text, window, cx);
+        }
+    }
+
     fn cursor_offset(&self) -> usize {
         if self.selection_reversed {
             self.selected_range.start
@@ -370,7 +377,7 @@ impl InputState {
         self.select_to(self.text.len(), window, cx);
     }
 
-    fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn select_all(&mut self, _: &SelectAll, window: &mut Window, cx: &mut Context<Self>) {
         self.move_to(0, window, cx);
         self.select_to(self.text.len(), window, cx);
     }

@@ -112,6 +112,7 @@ pub fn refresh(cx: &App) {
             MenuItem::action("Corner Text", CycleCornerText),
             MenuItem::action("Maximum Intensity Projection", ToggleMip),
             MenuItem::separator(),
+            MenuItem::action("Go to Position\u{2026}", GoToPosition),
             MenuItem::action("Zoom In", ZoomIn),
             MenuItem::action("Zoom Out", ZoomOut),
             MenuItem::action("Reset Zoom", ResetZoom),

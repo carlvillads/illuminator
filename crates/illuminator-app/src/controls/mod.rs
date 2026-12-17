@@ -42,7 +42,7 @@ pub fn v_flex() -> Div {
 
 // these must be served by the applications `AssetSource`
 pub const CHECKMARK_ICON: &str = "carbon/checkmark.svg";
-pub const CHEVRON_DOWN_ICON: &str = "carbon/chevron--down.svg";
+pub const CARET_DOWN_ICON: &str = "carbon/caret--down.svg";
 
 /// Icon file served by `AssetSource`
 pub trait IconPath: Copy {

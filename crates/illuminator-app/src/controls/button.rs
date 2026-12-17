@@ -3,7 +3,7 @@
 use gpui::prelude::*;
 use gpui::{
     Action, AnyElement, AnyView, App, Bounds, ClickEvent, Div, ElementId, Hsla, Pixels, Role,
-    SharedString, StyleRefinement, Window, anchored, canvas, deferred, div, px, svg,
+    SharedString, StyleRefinement, Toggled, Window, anchored, canvas, deferred, div, px, svg,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,7 +13,7 @@ use super::popup_menu::CloseHandler;
 use super::tooltip::{TOOLTIP_DELAY, Tooltip};
 use crate::theme::ActiveTheme;
 
-use super::{CHEVRON_DOWN_ICON, IconPath, PopupMenu};
+use super::{CARET_DOWN_ICON, IconPath, PopupMenu};
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuBuilder = Rc<dyn Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu>;
@@ -259,6 +259,7 @@ impl RenderOnce for Button {
             .base
             .id(self.id.clone())
             .role(Role::Button)
+            .when(self.selected, |button| button.aria_toggled(Toggled::True))
             .relative()
             .flex()
             .flex_shrink_0()
@@ -308,10 +309,10 @@ impl RenderOnce for Button {
             .when(self.dropdown_caret, |button| {
                 button.justify_between().child(
                     svg()
-                        .path(CHEVRON_DOWN_ICON)
-                        .size(px(12.0))
+                        .path(CARET_DOWN_ICON)
+                        .size(px(14.0))
                         .flex_none()
-                        .text_color(palette.foreground.opacity(0.75)),
+                        .text_color(palette.foreground),
                 )
             })
             .when_some(self.tooltip.filter(|_| !menu_open), |button, tooltip| {

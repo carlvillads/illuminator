@@ -354,6 +354,42 @@ impl VolumeGeometry {
             && (0..3).all(|axis| p[axis] >= -0.5 && p[axis] < self.dimensions[axis] as f64 - 0.5)
     }
 
+    /// World position of the center of the first voxel
+    pub fn origin(&self) -> Point3D {
+        self.voxel_to_world.transform_point(Point3D::default())
+    }
+
+    pub fn voxel_axes(&self) -> ([char; 3], f64) {
+        const DIRECTIONS: [[char; 2]; 3] = [['L', 'R'], ['P', 'A'], ['I', 'S']];
+        const ORDERS: [[usize; 3]; 6] = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+        let cosine = |voxel_axis: usize, world_axis: usize| {
+            let axis = self.voxel_to_world.matrix.map(|row| row[voxel_axis]);
+            axis[world_axis] / Point3D::from_array(axis).length()
+        };
+        let fit = |order: &[usize; 3]| -> f64 {
+            (0..3).map(|axis| cosine(axis, order[axis]).abs()).sum()
+        };
+        let order = ORDERS
+            .into_iter()
+            .max_by(|a, b| fit(a).total_cmp(&fit(b)))
+            .unwrap_or(ORDERS[0]);
+        let cosines: [f64; 3] = std::array::from_fn(|axis| cosine(axis, order[axis]));
+        let names =
+            std::array::from_fn(|axis| DIRECTIONS[order[axis]][usize::from(cosines[axis] > 0.0)]);
+        let tilt = cosines
+            .map(|cosine| cosine.abs().min(1.0).acos().to_degrees())
+            .into_iter()
+            .fold(0.0, f64::max);
+        (names, tilt)
+    }
+
     pub fn contains_world(&self, p: Point3D) -> bool {
         self.contains_voxel(self.world_to_voxel.transform_point(p))
     }
@@ -567,6 +603,43 @@ mod tests {
                 .transform_point(oblique.voxel_to_world.transform_point(p)),
             p
         ));
+    }
+
+    #[test]
+    fn origin_is_the_center_of_the_first_voxel() {
+        let origin = geometry(&header(Some(FLIP))).origin();
+        assert_eq!(origin, Point3D::new(30.0, -20.0, 10.0));
+    }
+
+    #[test]
+    fn voxel_axes_are_named_by_their_anatomical_direction() {
+        let axes = |matrix| geometry(&header(Some(matrix))).voxel_axes();
+        assert_eq!(axes(FLIP), (['L', 'A', 'S'], 0.0));
+        assert_eq!(
+            axes([
+                [0.0, 0.0, -3.0, 30.0],
+                [2.0, 0.0, 0.0, -20.0],
+                [0.0, -4.0, 0.0, -10.0],
+            ])
+            .0,
+            ['A', 'I', 'L']
+        );
+        for (degrees, expected) in [
+            (3.0_f64, ["RAS", "RAS"]),
+            (44.0, ["RAS", "RAS"]),
+            (45.0, ["RAS", "RSP"]),
+            (46.0, ["RSP", "RSP"]),
+        ] {
+            let (sin, cos) = degrees.to_radians().sin_cos();
+            let (names, tilt) = axes([
+                [1.0, 0.0, 0.0, 0.0],
+                [0.0, 2.0 * cos, -sin, 0.0],
+                [0.0, 2.0 * sin, cos, 0.0],
+            ]);
+            let names: String = names.iter().collect();
+            assert!(expected.contains(&names.as_str()), "{degrees}: {names}");
+            assert!(near(tilt, degrees.min(90.0 - degrees)), "{tilt}");
+        }
     }
 
     #[test]

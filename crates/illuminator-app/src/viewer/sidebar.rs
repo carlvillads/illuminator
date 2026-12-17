@@ -2,18 +2,20 @@
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Anchor, AppContext, Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px, relative,
+    Anchor, AppContext, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement,
+    ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    relative, svg,
 };
 use illuminator_core::display::VolumeDisplay;
+use illuminator_core::geometry::GeometryOptions;
 use illuminator_core::metadata::strip_extension;
 use std::path::Path;
 
 use crate::assets::ApplicationUiIcon;
-use crate::controls::{Button, HoverCard, Slider, h_flex, progress_bar, v_flex};
+use crate::controls::{Button, HoverCard, IconPath, Input, Slider, h_flex, progress_bar, v_flex};
 use crate::shortcuts::{self, CloseLayer, ReloadLayer, ToggleLayerVisibility, TogglePlayback};
 use crate::theme::ActiveTheme;
-use crate::ui::{self, StyleExtensions, colormap_strip, format_value};
+use crate::ui::{self, StyleExtensions, colormap_strip, format_position, format_value};
 
 use super::{Layout, SIDEBAR_WIDTH, SynchronizationMode, Viewer};
 
@@ -33,7 +35,7 @@ const MAXIMUM_FRAME_TICKS: usize = 50;
 impl Viewer {
     pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (sidebar, panel, radius) = (theme.sidebar, theme.background, theme.radius_lg);
+        let (sidebar, panel, radius) = (theme.sidebar, theme.background, theme.radius);
         // one rounded panel inside a strip of the window color
         div()
             .w(px(SIDEBAR_WIDTH))
@@ -43,27 +45,82 @@ impl Viewer {
             .bg(sidebar)
             .child(
                 v_flex()
-                    .id("sidebar")
                     .size_full()
-                    .p_1p5()
-                    .gap_3()
-                    .overflow_y_scroll()
                     .rounded(radius)
                     .bg(panel)
                     .text_sm()
-                    .when(!self.loader.statuses().is_empty(), |sidebar| {
-                        sidebar.child(self.render_load_list(cx))
-                    })
-                    .child(self.render_layer_list(cx))
-                    .child(self.render_layer_settings(cx))
-                    .children(self.render_time_settings(cx))
-                    .child(self.render_view_settings(cx)),
+                    .child(
+                        v_flex()
+                            .id("sidebar")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .when(!self.loader.statuses().is_empty(), |sidebar| {
+                                sidebar.child(self.render_load_list(cx))
+                            })
+                            .child(self.render_layer_list(cx))
+                            .child(self.render_layer_settings(cx))
+                            .children(self.render_time_settings(cx))
+                            .child(self.render_view_settings(cx)),
+                    )
+                    // below the scrolling part, so it is always visible
+                    .children(self.render_crosshair(cx)),
             )
+    }
+
+    /// A part of the sidebar under a title bar.
+    /// Foldable with a mouse click
+    pub(super) fn section(
+        &self,
+        id: &'static str,
+        title: impl Into<SharedString>,
+        content: Div,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let theme = cx.theme();
+        let open = !self.folded_sections.contains(id);
+        let caret = if open {
+            ApplicationUiIcon::CaretDown
+        } else {
+            ApplicationUiIcon::CaretLeft
+        };
+        v_flex()
+            .flex_none()
+            .child(
+                h_flex()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_expanded(open)
+                    .h_5()
+                    .px_1p5()
+                    .gap_1()
+                    .border_t_1()
+                    .border_color(theme.list)
+                    .bg(theme.button)
+                    .text_color(theme.button_foreground)
+                    .hover(|bar| bar.bg(theme.button_hover))
+                    .child(div().truncate_start().child(title.into()))
+                    .child(
+                        svg()
+                            .path(caret.path())
+                            .size(px(16.0))
+                            .flex_none()
+                            .text_color(theme.button_foreground),
+                    )
+                    .on_click(cx.listener(move |viewer, _, _, cx| {
+                        if !viewer.folded_sections.remove(id) {
+                            viewer.folded_sections.insert(id);
+                        }
+                        cx.notify();
+                    })),
+            )
+            .when(open, |section| section.child(content.p_1p5().gap_1p5()))
     }
 
     fn render_load_list(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         v_flex()
+            .p_1p5()
             .gap_1()
             .children(self.loader.statuses().into_iter().map(|status| {
                 let id = status.load_id;
@@ -130,7 +187,42 @@ impl Viewer {
                         ),
                 )
             });
-        ui::panel("Layers", cx).child(rows).child(buttons)
+        let content = v_flex().child(rows).child(buttons);
+        self.section("layers", "Layers", content, cx)
+    }
+
+    /// Where the crosshair is and the value of each layer there
+    fn render_crosshair(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let muted = cx.theme().muted_foreground;
+        let display = &self.layers[self.selected_layer()?].display;
+        let voxel = display
+            .value_at_cursor()
+            .map_or("Outside".to_string(), |([i, j, k], _)| {
+                format!("{i}, {j}, {k}")
+            });
+        let values = self.layers.iter().enumerate().map(|(index, layer)| {
+            let value = layer.display.value_at_cursor();
+            let value = value.map_or("-".to_string(), |(_, value)| format_value(value));
+            div()
+                .when(!layer.visible, |item| item.text_color(muted))
+                .when(index == self.selected_layer, |item| {
+                    item.font_weight(FontWeight::SEMIBOLD)
+                })
+                .child(format!("{}: {value}", index + 1))
+        });
+        let content = v_flex()
+            .text_xs()
+            .child(
+                ui::setting_row("Position", muted)
+                    .child(format!("{} mm", format_position(display.cursor()))),
+            )
+            .child(ui::setting_row("Voxel", muted).child(voxel))
+            .child(
+                ui::setting_row("Value", muted)
+                    .items_start()
+                    .child(h_flex().flex_1().flex_wrap().gap_x_3().children(values)),
+            );
+        Some(self.section("crosshair", "Crosshair", content, cx))
     }
 
     /// A layers row in the layer list.
@@ -379,23 +471,28 @@ impl Viewer {
                     }),
             )
             .child(div().flex_1())
-            .child(div().text_xs().child(format!(
-                "Frame {} of {}",
-                self.frame + 1,
-                slider.last_frame + 1
-            )));
-        Some(
-            ui::panel("Time", cx)
-                .children(curve)
-                .child(
-                    v_flex()
-                        .child(Slider::new(&slider.state))
-                        .when(slider.last_frame < MAXIMUM_FRAME_TICKS, |frames| {
-                            frames.child(frame_ticks(slider.last_frame, muted))
-                        }),
-                )
-                .child(playback),
-        )
+            .child(div().text_xs().child("Frame"))
+            .child(
+                div()
+                    .w(px(36.0))
+                    .child(Input::new(&self.frame_input).xsmall()),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .child(format!("of {}", slider.last_frame + 1)),
+            );
+        let content = v_flex()
+            .children(curve)
+            .child(
+                v_flex()
+                    .child(Slider::new(&slider.state))
+                    .when(slider.last_frame < MAXIMUM_FRAME_TICKS, |frames| {
+                        frames.child(frame_ticks(slider.last_frame, muted))
+                    }),
+            )
+            .child(playback);
+        Some(self.section("time", "Time", content, cx))
     }
 
     /// Settings shared by all layers. Empty unless there is something to set
@@ -410,6 +507,7 @@ impl Viewer {
         let mode_button = |id: &'static str, label: &'static str, mode: SynchronizationMode| {
             Button::new(id)
                 .xsmall()
+                .flex_1()
                 .label(label)
                 .selected(self.sync_mode == mode)
                 .on_click(cx.listener(move |viewer, _, _, cx| {
@@ -418,24 +516,25 @@ impl Viewer {
                     cx.notify();
                 }))
         };
-        ui::panel("View", cx).children(lightbox_settings).when(
-            show_synchronization_modes,
-            |settings| {
-                settings.child(
-                    ui::setting_row("Sync", muted)
-                        .child(mode_button(
-                            "sync-world",
-                            "World",
-                            SynchronizationMode::World,
-                        ))
-                        .child(mode_button(
-                            "sync-proportional",
-                            "Proportional",
-                            SynchronizationMode::Normalized,
-                        )),
-                )
-            },
-        )
+        let content =
+            v_flex()
+                .children(lightbox_settings)
+                .when(show_synchronization_modes, |settings| {
+                    settings.child(
+                        ui::setting_row("Sync", muted)
+                            .child(mode_button(
+                                "sync-world",
+                                "World",
+                                SynchronizationMode::World,
+                            ))
+                            .child(mode_button(
+                                "sync-proportional",
+                                "Proportional",
+                                SynchronizationMode::Normalized,
+                            )),
+                    )
+                });
+        self.section("view", "View", content, cx)
     }
 }
 
@@ -458,6 +557,22 @@ fn frame_ticks(last_frame: usize, color: Hsla) -> impl IntoElement {
 fn layer_details(display: &VolumeDisplay) -> Vec<(&'static str, String)> {
     let metadata = display.volume().metadata();
     let geometry = display.geometry();
+    let in_file = display.volume().geometry(GeometryOptions {
+        native: false,
+        assume_millimeters: true,
+    });
+    let (axes, origin) = match in_file {
+        Ok(in_file) if in_file.anatomical => {
+            let ([i, j, k], tilt) = in_file.voxel_axes();
+            let mut axes = format!("I \u{2192} {i}, J \u{2192} {j}, K \u{2192} {k}");
+            if tilt >= 0.05 {
+                axes += &format!(", tilted {tilt:.1}\u{b0}");
+            }
+            let origin = format!("{} mm", format_position(in_file.origin()));
+            (axes, origin)
+        }
+        _ => ("Not in the file".to_string(), "Not in the file".to_string()),
+    };
     vec![
         ("File", display.name()),
         (
@@ -479,6 +594,8 @@ fn layer_details(display: &VolumeDisplay) -> Vec<(&'static str, String)> {
                 geometry.unit_name
             ),
         ),
+        ("Axes", axes),
+        ("Origin", origin),
         ("Frames", metadata.timepoints().to_string()),
         ("Type", metadata.data_type.name().to_string()),
         ("Format", metadata.format.name().to_string()),

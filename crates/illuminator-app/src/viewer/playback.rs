@@ -5,7 +5,7 @@ use gpui::{
 };
 use illuminator_core::geometry::ViewPlane;
 
-use crate::controls::{SliderEvent, SliderState};
+use crate::controls::{InputEvent, InputState, SliderEvent, SliderState};
 use illuminator_core::volume::Volume;
 use std::sync::Arc;
 use std::time::Duration;
@@ -145,6 +145,25 @@ impl Viewer {
             state.update(cx, |state, cx| state.set_value(frame as f32, cx));
             self.set_frame(frame, cx);
         }
+    }
+
+    /// Goes to the typed frame on enter and gives the keyboard back to the views
+    pub(super) fn handle_frame_input(
+        &mut self,
+        input: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(event, InputEvent::PressEnter { .. }) {
+            return;
+        }
+        if let Ok(number) = input.read(cx).value().trim().parse::<usize>() {
+            self.playback_task = None; // would move on from the typed frame
+            self.go_to_frame(number.saturating_sub(1), window, cx);
+        }
+        self.focus_handle.focus(window, cx);
+        cx.notify();
     }
 
     fn next_playback_frame(&self, window: &Window) -> (usize, Vec<Arc<Volume>>) {

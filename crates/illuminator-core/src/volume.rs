@@ -159,7 +159,7 @@ impl Volume {
         self.id
     }
 
-    pub(crate) fn geometry(&self, options: GeometryOptions) -> Result<VolumeGeometry> {
+    pub fn geometry(&self, options: GeometryOptions) -> Result<VolumeGeometry> {
         VolumeGeometry::new(&self.metadata, options)
     }
 

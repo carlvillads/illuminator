@@ -226,6 +226,16 @@ impl VolumeDisplay {
         }
     }
 
+    /// Moves the cursor to world point `p`. False if that is outside the volume.
+    pub fn go_to(&mut self, p: Point3D) -> bool {
+        if !self.geometry.contains_world(p) {
+            return false;
+        }
+        self.cursor = p;
+        self.round_cursor_to_voxel();
+        true
+    }
+
     pub fn set_native(&mut self, native: bool) -> Result<()> {
         self.set_options(GeometryOptions {
             native,
@@ -661,6 +671,25 @@ mod tests {
         assert_eq!(display.cursor(), Point3D::new(0.0, 1.0, 1.0));
         assert!(display.select_point(display.plane(ViewPlane::Axial, true), 0.125, 0.5));
         assert_eq!(display.cursor(), Point3D::new(3.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn going_to_a_position_needs_it_inside_the_volume() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut display = display(&directory, &Fixture::default());
+        let before = display.cursor();
+        for outside in [
+            Point3D::new(50.0, 1.0, 1.0),
+            Point3D::new(f64::NAN, 1.0, 1.0),
+        ] {
+            assert!(!display.go_to(outside));
+            assert_eq!(display.cursor(), before);
+        }
+        assert!(display.go_to(Point3D::new(2.25, 1.0, 0.0)));
+        assert_eq!(display.cursor(), Point3D::new(2.25, 1.0, 0.0));
+        display.set_native(true).unwrap();
+        assert!(display.go_to(Point3D::new(1.25, 1.0, 0.0)));
+        assert_eq!(display.cursor(), Point3D::new(1.0, 1.0, 0.0));
     }
 
     #[test]
