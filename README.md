@@ -46,7 +46,7 @@ illuminate ct.nii.gz pet.nii.gz -c inferno -l segmentation.nii.gz --layout compa
 | Option | |
 | --- | --- |
 | `FILE...` | Volumes to open (in order) |
-| `-l, --labels FILE` | Open a volume as a label map |
+| `-l, --labels FILE` | Open a volume as a label map on the volume before it |
 | `-c, --colormap NAME` | Colormap of the volume just before it |
 | `--layout NAME` | `ortho` (default), `compare`, `grid`, `single` or `lightbox` |
 | `--plane NAME` | Plane of the grid layout: `axial` (default), `coronal` or `sagittal` |
