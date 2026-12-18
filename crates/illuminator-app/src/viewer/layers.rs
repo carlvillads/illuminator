@@ -261,8 +261,9 @@ impl Viewer {
         let viewer = cx.entity().downgrade();
         let form = cx.new(|cx| SuvForm::new(load_id, existing_inputs, viewer, window, cx));
         self.dialog_layer.update(cx, |layer, cx| {
-            layer.open_view("SUV", px(420.0), form, window, cx)
+            layer.open_view("SUV", px(420.0), form.clone(), window, cx)
         });
+        form.focus_handle(cx).focus(window, cx);
     }
 
     pub(super) fn open_position_form(

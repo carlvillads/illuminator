@@ -191,6 +191,12 @@ impl Render for SuvForm {
     }
 }
 
+impl Focusable for SuvForm {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.weight.focus_handle(cx)
+    }
+}
+
 impl EventEmitter<DismissEvent> for SuvForm {}
 
 fn tracer_name(half_life: f64) -> Option<&'static str> {

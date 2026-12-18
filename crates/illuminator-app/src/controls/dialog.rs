@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use crate::theme::ActiveTheme;
 
+use super::input::{FocusNextField, FocusPreviousField, SelectAll};
 use super::{Button, h_flex, v_flex};
 
 const DIALOG_CONTEXT: &str = "Dialog";
@@ -103,6 +104,21 @@ impl DialogLayer {
         }
     }
 
+    /// Moves the focus with `step` past the fields behind the dialog
+    fn move_focus(
+        &mut self,
+        step: fn(&mut Window, &mut App),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.stop_propagation();
+        step(window, cx);
+        while !self.focus_handle.contains_focused(window, cx) {
+            step(window, cx);
+        }
+        window.dispatch_action(Box::new(SelectAll), cx);  // typing replaces old text
+    }
+
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(dialog) = self.active.take() {
             if let Some(focus) = dialog.previous_focus {
@@ -126,6 +142,12 @@ impl Render for DialogLayer {
             .track_focus(&self.focus_handle)
             .key_context(DIALOG_CONTEXT)
             .on_action(cx.listener(|layer, _: &DismissDialog, window, cx| layer.close(window, cx)))
+            .capture_action(cx.listener(|layer, _: &FocusNextField, window, cx| {
+                layer.move_focus(Window::focus_next, window, cx)
+            }))
+            .capture_action(cx.listener(|layer, _: &FocusPreviousField, window, cx| {
+                layer.move_focus(Window::focus_prev, window, cx)
+            }))
             // presses inside the panel musnt reach the backdrop
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .w(dialog.width)

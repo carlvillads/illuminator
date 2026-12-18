@@ -3,9 +3,7 @@
 use gpui::*;
 use illuminator_core::geometry::Point3D;
 
-use crate::controls::{
-    FocusNextField, FocusPreviousField, Input, InputEvent, InputState, SelectAll, h_flex, v_flex,
-};
+use crate::controls::{Input, InputEvent, InputState, SelectAll, h_flex, v_flex};
 use crate::theme::ActiveTheme;
 use crate::ui::parse_value;
 use crate::viewer::Viewer;
@@ -65,20 +63,6 @@ impl PositionDialog {
         }
     }
 
-    /// Tab stays in the dialog instead of going on to the fields behind it
-    fn move_focus(&mut self, steps: usize, window: &mut Window, cx: &mut Context<Self>) {
-        cx.stop_propagation();
-        let focused = self
-            .inputs
-            .iter()
-            .position(|input| input.focus_handle(cx).is_focused(window))
-            .unwrap_or(0);
-        self.inputs[(focused + steps) % 3].update(cx, |input, cx| {
-            input.focus_handle(cx).focus(window, cx);
-            input.select_all(&SelectAll, window, cx);
-        });
-    }
-
     fn go(&mut self, cx: &mut Context<Self>) {
         let values = self
             .inputs
@@ -125,12 +109,6 @@ impl Render for PositionDialog {
                     .child(Input::new(input).small())
             });
         v_flex()
-            .capture_action(
-                cx.listener(|form, _: &FocusNextField, window, cx| form.move_focus(1, window, cx)),
-            )
-            .capture_action(cx.listener(|form, _: &FocusPreviousField, window, cx| {
-                form.move_focus(2, window, cx)
-            }))
             .gap_2()
             .text_sm()
             .child(

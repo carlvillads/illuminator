@@ -20,8 +20,7 @@ pub use checkbox::Checkbox;
 pub use dialog::DialogLayer;
 pub use hover_card::HoverCard;
 pub use input::{
-    CopySelection, CutSelection, FocusNextField, FocusPreviousField, Input, InputEvent, InputState,
-    PasteClipboard, SelectAll,
+    CopySelection, CutSelection, Input, InputEvent, InputState, PasteClipboard, SelectAll,
 };
 pub use line_chart::LineChart;
 pub use popup_menu::{PopupMenu, PopupMenuItem};

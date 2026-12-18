@@ -52,6 +52,7 @@ This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 - Keyboard shortcuts no longer run off the bottom of the help window.
 - Keyboard shortcuts no longer stop working after opening a dialog from another dialog.
 - The "1 to 99 %" and "5 to 95 %" window presets are no longer far too wide on volumes with some few extreme voxel intensities.
+- Tab no longer moves from a dialog to fields behind it.
 
 ### Removed
 
